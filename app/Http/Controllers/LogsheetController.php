@@ -57,6 +57,10 @@ class LogsheetController extends Controller
             'pct_lbp'     => ($summary['kwh'] > 0) ? round((($summary['lbp'] ?? 0) / $summary['kwh']) * 100, 1) : 0,
         ];
 
+        // Standarisasi paginasi: Urutkan rows secara descending (tanggal terkini di halaman 1 / terdepan)
+        // Konsisten dengan LVSB dan MVSB
+        $rows = $rows->sortByDesc('tanggal')->values();
+
         return view('logsheet.index', compact('rows', 'summary', 'year', 'month', 'today', 'chartData', 'kpi'));
     }
 

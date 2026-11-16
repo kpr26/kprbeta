@@ -197,6 +197,20 @@ class PublicAreaLogsheetController extends Controller
             'cum_usage'     => $chartCum,
         ];
 
+        // Standarisasi paginasi: Urutkan rows secara descending (tanggal terkini di halaman 1 / terdepan)
+        // Konsisten dengan LVSB dan MVSB, dengan urutan meter standar per tanggal
+        $meterOrder = array_flip(array_keys($waterMeters));
+        $rows = $rows->sort(function ($a, $b) use ($meterOrder) {
+            $tA = $a->tanggal->format('Y-m-d');
+            $tB = $b->tanggal->format('Y-m-d');
+            if ($tA !== $tB) {
+                return strcmp($tB, $tA); // Tanggal terbaru duluan (DESC)
+            }
+            $oA = $meterOrder[$a->meter_key] ?? 99;
+            $oB = $meterOrder[$b->meter_key] ?? 99;
+            return $oA <=> $oB;
+        })->values();
+
         return view('public-area.water.index', compact(
             'waterMeters',
             'todayReadings',
@@ -364,6 +378,7 @@ class PublicAreaLogsheetController extends Controller
 
         $rows = PublicAreaMeterReading::monthWithUsage($year, $month, 'electricity');
         $totalKwhUsage = round($rows->sum(fn ($r) => $r->pemakaian ?? 0), 2);
+        $rows = $rows->sortByDesc('tanggal')->values();
 
         return view('public-area.electricity.index', compact(
             'elecMeters',
