@@ -226,8 +226,18 @@ Route::middleware('auth')->group(function () {
             Route::delete('/destroy/{reading}', [PublicAreaLogsheetController::class, 'destroy'])->name('destroy')->whereNumber('reading');
         });
 
-        // ── Input Manual Back Date (Khusus Super Admin untuk Tanggal Terlewat) ──
+        // ── Input Manual Back Date & Edit Logsheet (Khusus Super Admin) ──
         Route::middleware('role:admin,superadmin')->group(function () {
+            // Edit Public Area (Khusus Super Admin)
+            Route::get('/water/edit/{reading}', [PublicAreaLogsheetController::class, 'editWater'])->name('water.edit')->whereNumber('reading');
+            Route::match(['put', 'patch', 'post'], '/water/update/{reading}', [PublicAreaLogsheetController::class, 'updateWater'])->name('water.update')->whereNumber('reading');
+
+            Route::get('/lvsb/edit/{reading}', [PublicAreaLvsbController::class, 'edit'])->name('lvsb.edit')->whereNumber('reading');
+            Route::match(['put', 'patch', 'post'], '/lvsb/update/{reading}', [PublicAreaLvsbController::class, 'update'])->name('lvsb.update')->whereNumber('reading');
+
+            Route::get('/mvsb/edit/{reading}', [PublicAreaMvsbController::class, 'edit'])->name('mvsb.edit')->whereNumber('reading');
+            Route::match(['put', 'patch', 'post'], '/mvsb/update/{reading}', [PublicAreaMvsbController::class, 'update'])->name('mvsb.update')->whereNumber('reading');
+
             // Aksi Masal Public Area (Verifikasi Masal & Hapus Masal Maksimal 1 Bulan)
             Route::post('/water/bulk-verify', [PublicAreaLogsheetController::class, 'bulkVerifyWater'])->name('water.bulk.verify');
             Route::post('/water/bulk-destroy', [PublicAreaLogsheetController::class, 'bulkDestroyWater'])->name('water.bulk.destroy');

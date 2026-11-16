@@ -71,6 +71,11 @@
                     <button class="btn btn-success">✓ Verifikasi Pencatatan</button>
                 </form>
             @endif
+            @if ($isAdmin)
+                <a href="{{ route('public-area.water.edit', $reading) }}" class="btn btn-sm" style="background:rgba(56,189,248,0.15); color:#38bdf8; border:1px solid rgba(56,189,248,0.35); font-weight:600; display:inline-flex; align-items:center; gap:5px;" title="Edit pencatatan water meter">
+                    ✎ Edit Data
+                </a>
+            @endif
             @if ($isAdmin || in_array(auth()->user()->role, ['eng_admin', 'eng_spv'], true))
                 <form method="POST" action="{{ route('public-area.destroy', $reading) }}" class="inline" onsubmit="return confirm('Hapus permanen pencatatan ini?')">
                     @csrf @method('DELETE')

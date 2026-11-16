@@ -537,6 +537,9 @@
                                 @endif
 
                                 @if(auth()->user()->isSuperAdmin())
+                                    <a href="{{ route('public-area.mvsb.edit', $r) }}" class="btn btn-sm" style="padding:4px 8px; font-size:0.75rem; background:rgba(168,85,247,0.15); color:var(--purple); border:1px solid rgba(168,85,247,0.35);" title="Edit Logsheet MVSB">
+                                        ✎ Edit
+                                    </a>
                                     <form method="POST" action="{{ route('public-area.mvsb.destroy', $r) }}" onsubmit="return confirm('Hapus data logsheet MVSB tanggal {{ $r->tanggal->format('d/m/Y') }}?');" style="display:inline;">
                                         @csrf
                                         @method('DELETE')

@@ -504,6 +504,11 @@
                                         <button class="btn btn-sm btn-success">Verifikasi</button>
                                     </form>
                                 @endif
+                                @if ($isSuperAdmin)
+                                    <a href="{{ route('public-area.water.edit', $r) }}" class="btn btn-sm" style="background:rgba(56,189,248,0.15); color:#38bdf8; border:1px solid rgba(56,189,248,0.35);" title="Edit data water meter">
+                                        ✎ Edit
+                                    </a>
+                                @endif
                                 @if ($isAdmin || in_array(auth()->user()->role, ['eng_admin', 'eng_spv'], true))
                                     <form method="POST" action="{{ route('public-area.destroy', $r) }}" class="inline" onsubmit="return confirm('Hapus permanen pencatatan {{ $r->meter_name }} {{ $r->tanggal->translatedFormat('d F Y') }}?')">
                                         @csrf @method('DELETE')

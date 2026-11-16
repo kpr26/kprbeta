@@ -644,4 +644,106 @@ class PublicAreaLvsbController extends Controller
             'next_trafo'     => $next?->val('incoming_trafo', 'voltage_3p'),
         ]);
     }
+
+    /**
+     * Tampilkan Form Edit Logsheet LVSB (Khusus Super Admin)
+     */
+    public function edit(PublicAreaLvsbReading $reading): View
+    {
+        abort_unless(auth()->user()->isSuperAdmin(), 403, 'Hanya Super Admin yang berhak mengedit data logsheet public area.');
+
+        $structure = PublicAreaLvsbReading::structure();
+        $prevReading = PublicAreaLvsbReading::whereDate('tanggal', '<', $reading->tanggal->toDateString())
+            ->where('id', '!=', $reading->id)
+            ->latest('tanggal')
+            ->first();
+        $nextReading = PublicAreaLvsbReading::whereDate('tanggal', '>', $reading->tanggal->toDateString())
+            ->where('id', '!=', $reading->id)
+            ->oldest('tanggal')
+            ->first();
+
+        return view('public-area.lvsb.edit', compact('reading', 'structure', 'prevReading', 'nextReading'));
+    }
+
+    /**
+     * Simpan Perubahan Edit Logsheet LVSB (Khusus Super Admin)
+     */
+    public function update(Request $request, PublicAreaLvsbReading $reading): RedirectResponse
+    {
+        abort_unless(auth()->user()->isSuperAdmin(), 403, 'Hanya Super Admin yang berhak mengedit data logsheet public area.');
+
+        $request->validate([
+            'tanggal' => ['required', 'date', 'before_or_equal:today'],
+            'fotos'   => ['nullable', 'array'],
+            'fotos.*' => ['nullable', 'image', 'max:10240'],
+            'foto'    => ['nullable', 'image', 'max:10240'],
+            'catatan' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $tanggal = $request->input('tanggal');
+        $conflict = PublicAreaLvsbReading::whereDate('tanggal', $tanggal)
+            ->where('id', '!=', $reading->id)
+            ->exists();
+
+        if ($conflict) {
+            return back()->withErrors(['tanggal' => 'Data logsheet LVSB pada tanggal tersebut sudah tercatat.'])->withInput();
+        }
+
+        $structure = PublicAreaLvsbReading::structure();
+        $readingsData = [];
+
+        foreach ($structure as $groupKey => $group) {
+            if ($group['has_subgroups']) {
+                foreach ($group['subgroups'] as $subKey => $subMeta) {
+                    foreach ($subMeta['fields'] as $fieldKey => $fieldMeta) {
+                        $val = $request->input("readings.{$groupKey}.{$subKey}.{$fieldKey}");
+                        if ($val !== null && $val !== '') {
+                            $readingsData[$groupKey][$subKey][$fieldKey] = (float) $val;
+                        }
+                    }
+                }
+            } else {
+                foreach ($group['fields'] as $fieldKey => $fieldMeta) {
+                    $val = $request->input("readings.{$groupKey}.{$fieldKey}");
+                    if ($val !== null && $val !== '') {
+                        $readingsData[$groupKey][$fieldKey] = (float) $val;
+                    }
+                }
+            }
+        }
+
+        // Simpan foto per grup jika dilampirkan baru
+        $existingFotos = is_array($reading->fotos) ? $reading->fotos : [];
+        if ($request->hasFile('fotos')) {
+            foreach ($request->file('fotos') as $gKey => $uploadedFile) {
+                if ($uploadedFile && $uploadedFile->isValid()) {
+                    if (!empty($existingFotos[$gKey]) && Storage::disk('public')->exists($existingFotos[$gKey])) {
+                        Storage::disk('public')->delete($existingFotos[$gKey]);
+                    }
+                    $existingFotos[$gKey] = $uploadedFile->store("logsheet/lvsb/{$gKey}", 'public');
+                }
+            }
+        }
+
+        // Simpan foto umum jika ada baru
+        $fotoPath = $reading->foto;
+        if ($request->hasFile('foto')) {
+            if ($reading->foto && Storage::disk('public')->exists($reading->foto)) {
+                Storage::disk('public')->delete($reading->foto);
+            }
+            $fotoPath = $request->file('foto')->store('logsheet/lvsb', 'public');
+        }
+
+        $reading->tanggal = $tanggal;
+        $reading->readings = $readingsData;
+        $reading->fotos = !empty($existingFotos) ? $existingFotos : null;
+        $reading->foto = $fotoPath;
+        $reading->catatan = $request->input('catatan');
+        $reading->save();
+
+        $msg = "Data logsheet LVSB tanggal " . $reading->tanggal->format('d/m/Y') . " berhasil diperbarui.";
+        return redirect()->route('public-area.lvsb.show', $reading)
+            ->with('status', $msg)
+            ->with('success', $msg);
+    }
 }

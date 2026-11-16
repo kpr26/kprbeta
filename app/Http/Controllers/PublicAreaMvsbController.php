@@ -473,4 +473,66 @@ class PublicAreaMvsbController extends Controller
             'next_current'     => $next?->current,
         ]);
     }
+
+    /**
+     * Tampilkan Form Edit Logsheet MVSB (Khusus Super Admin)
+     */
+    public function edit(PublicAreaMvsbReading $reading): View
+    {
+        abort_unless(auth()->user()->isSuperAdmin(), 403, 'Hanya Super Admin yang berhak mengedit data logsheet public area.');
+
+        $prevReading = PublicAreaMvsbReading::whereDate('tanggal', '<', $reading->tanggal->toDateString())
+            ->where('id', '!=', $reading->id)
+            ->latest('tanggal')
+            ->first();
+        $nextReading = PublicAreaMvsbReading::whereDate('tanggal', '>', $reading->tanggal->toDateString())
+            ->where('id', '!=', $reading->id)
+            ->oldest('tanggal')
+            ->first();
+
+        return view('public-area.mvsb.edit', compact('reading', 'prevReading', 'nextReading'));
+    }
+
+    /**
+     * Simpan Perubahan Edit Logsheet MVSB (Khusus Super Admin)
+     */
+    public function update(Request $request, PublicAreaMvsbReading $reading): RedirectResponse
+    {
+        abort_unless(auth()->user()->isSuperAdmin(), 403, 'Hanya Super Admin yang berhak mengedit data logsheet public area.');
+
+        $request->validate([
+            'tanggal'      => ['required', 'date', 'before_or_equal:today'],
+            'voltage_20kv' => ['required', 'numeric', 'min:0'],
+            'current'      => ['required', 'numeric', 'min:0'],
+            'foto'         => ['nullable', 'image', 'max:10240'],
+            'catatan'      => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $tanggal = $request->input('tanggal');
+        $conflict = PublicAreaMvsbReading::whereDate('tanggal', $tanggal)
+            ->where('id', '!=', $reading->id)
+            ->exists();
+
+        if ($conflict) {
+            return back()->withErrors(['tanggal' => 'Data logsheet MVSB pada tanggal tersebut sudah tercatat.'])->withInput();
+        }
+
+        if ($request->hasFile('foto')) {
+            if ($reading->foto && Storage::disk('public')->exists($reading->foto)) {
+                Storage::disk('public')->delete($reading->foto);
+            }
+            $reading->foto = $request->file('foto')->store('logsheet/mvsb', 'public');
+        }
+
+        $reading->tanggal = $tanggal;
+        $reading->voltage_20kv = (float) $request->input('voltage_20kv');
+        $reading->current = (float) $request->input('current');
+        $reading->catatan = $request->input('catatan');
+        $reading->save();
+
+        $msg = "Data logsheet MVSB tanggal " . $reading->tanggal->format('d/m/Y') . " berhasil diperbarui.";
+        return redirect()->route('public-area.mvsb.show', $reading)
+            ->with('status', $msg)
+            ->with('success', $msg);
+    }
 }

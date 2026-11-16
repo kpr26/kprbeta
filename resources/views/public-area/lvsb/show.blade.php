@@ -40,6 +40,9 @@
             @endif
 
             @if (auth()->user()->isSuperAdmin())
+                <a href="{{ route('public-area.lvsb.edit', $reading) }}" class="btn btn-sm" style="background:rgba(245,158,11,0.15); color:#fbbf24; border:1px solid rgba(245,158,11,0.35); font-weight:600; display:inline-flex; align-items:center; gap:5px;" title="Edit data logsheet LVSB">
+                    ✎ Edit Logsheet
+                </a>
                 <form method="POST" action="{{ route('public-area.lvsb.destroy', $reading) }}" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data logsheet LVSB tanggal {{ $reading->tanggal->format('d/m/Y') }}?');">
                     @csrf
                     @method('DELETE')

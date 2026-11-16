@@ -980,4 +980,87 @@ class PublicAreaLogsheetController extends Controller
             'end_date'   => $maxDate,
         ])->with('status', $msg);
     }
+
+    /**
+     * Tampilkan Form Edit Water Meter Public Area (Khusus Super Admin)
+     */
+    public function editWater(PublicAreaMeterReading $reading): View
+    {
+        abort_unless(auth()->user()->isSuperAdmin(), 403, 'Hanya Super Admin yang berhak mengedit data logsheet public area.');
+        abort_unless($reading->category === 'water', 404, 'Data water meter tidak ditemukan.');
+
+        $waterMeters = PublicAreaMeterReading::waterMeters();
+        $meterKey = $reading->meter_key;
+        $meter = $waterMeters[$meterKey] ?? [
+            'key'      => $meterKey,
+            'name'     => $reading->meter_name,
+            'label'    => $reading->meter_name,
+            'unit'     => $reading->unit ?? 'm³',
+            'color'    => '#38bdf8',
+            'location' => 'Public Area',
+            'desc'     => 'Water Meter Public Area',
+        ];
+
+        $last = PublicAreaMeterReading::where('category', 'water')
+            ->where('meter_key', $meterKey)
+            ->where('id', '!=', $reading->id)
+            ->whereDate('tanggal', '<', $reading->tanggal->toDateString())
+            ->whereNotNull('stand_meter')
+            ->latest('tanggal')
+            ->first();
+
+        return view('public-area.water.edit', compact('reading', 'meter', 'meterKey', 'last'));
+    }
+
+    /**
+     * Simpan Perubahan Edit Water Meter Public Area (Khusus Super Admin)
+     */
+    public function updateWater(Request $request, PublicAreaMeterReading $reading): RedirectResponse
+    {
+        abort_unless(auth()->user()->isSuperAdmin(), 403, 'Hanya Super Admin yang berhak mengedit data logsheet public area.');
+        abort_unless($reading->category === 'water', 404, 'Data water meter tidak ditemukan.');
+
+        $request->validate([
+            'tanggal'     => ['required', 'date', 'before_or_equal:today'],
+            'stand_meter' => ['required', 'numeric', 'min:0'],
+            'foto'        => ['nullable', 'image', 'max:10240'],
+            'catatan'     => ['nullable', 'string', 'max:500'],
+        ], [
+            'tanggal.required'     => 'Tanggal pencatatan wajib diisi.',
+            'stand_meter.required' => 'Stand meteran air wajib diisi.',
+            'stand_meter.numeric'  => 'Stand meteran harus berupa angka yang valid.',
+            'foto.image'           => 'File lampiran harus berupa gambar (JPG, PNG).',
+            'foto.max'             => 'Ukuran foto maksimal 10 MB.',
+        ]);
+
+        $tanggal = $request->input('tanggal');
+
+        // Cegah duplikasi jika tanggal diganti ke tanggal yang sudah ada pencatatan untuk meter_key yang sama
+        $conflict = PublicAreaMeterReading::where('category', 'water')
+            ->where('meter_key', $reading->meter_key)
+            ->whereDate('tanggal', $tanggal)
+            ->where('id', '!=', $reading->id)
+            ->exists();
+
+        if ($conflict) {
+            return back()->withErrors(['tanggal' => 'Pencatatan untuk ' . $reading->meter_name . ' pada tanggal tersebut sudah ada.'])->withInput();
+        }
+
+        if ($request->hasFile('foto')) {
+            if ($reading->foto && Storage::disk('public')->exists($reading->foto)) {
+                Storage::disk('public')->delete($reading->foto);
+            }
+            $reading->foto = $request->file('foto')->store('public_area/water', 'public');
+        }
+
+        $reading->tanggal = $tanggal;
+        $reading->stand_meter = (float) $request->input('stand_meter');
+        $reading->catatan = $request->input('catatan');
+        $reading->save();
+
+        $msg = "Data pencatatan {$reading->meter_name} tanggal {$reading->tanggal->format('d/m/Y')} berhasil diperbarui.";
+        return redirect()->route('public-area.show', $reading)
+            ->with('status', $msg)
+            ->with('success', $msg);
+    }
 }

@@ -945,6 +945,9 @@
                                     Detail
                                 </a>
                                 @if (auth()->user()->isSuperAdmin())
+                                    <a href="{{ route('public-area.lvsb.edit', $r) }}" class="btn btn-sm" style="padding:4px 8px; font-size:0.75rem; background:rgba(245,158,11,0.15); color:#fbbf24; border:1px solid rgba(245,158,11,0.35);" title="Edit data logsheet LVSB">
+                                        ✎ Edit
+                                    </a>
                                     <form method="POST" action="{{ route('public-area.lvsb.destroy', $r) }}" onsubmit="return confirm('Hapus data logsheet LVSB tanggal {{ $r->tanggal->format('d/m/Y') }}?');">
                                         @csrf
                                         @method('DELETE')

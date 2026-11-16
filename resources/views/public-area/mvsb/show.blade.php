@@ -38,6 +38,9 @@
             @endif
 
             @if(auth()->user()->isSuperAdmin())
+                <a href="{{ route('public-area.mvsb.edit', $reading) }}" class="btn btn-sm" style="background:rgba(168,85,247,0.15); color:var(--purple); border:1px solid rgba(168,85,247,0.35); font-weight:600; display:inline-flex; align-items:center; gap:5px;" title="Edit data logsheet MVSB">
+                    ✎ Edit MVSB
+                </a>
                 <form method="POST" action="{{ route('public-area.mvsb.destroy', $reading) }}" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data logsheet MVSB tanggal {{ $reading->tanggal->format('d/m/Y') }}?');">
                     @csrf
                     @method('DELETE')
