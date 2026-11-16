@@ -1,0 +1,689 @@
+@extends('layouts.panel')
+
+@php
+    $n = fn ($v, $d = 2) => ($v !== null && $v !== '') ? number_format((float)$v, $d, ',', '.') : '—';
+    $canManage = auth()->user()->isSuperAdmin() || auth()->user()->isSupervisor() || auth()->user()->isAdmin();
+    $isSuperAdmin = auth()->user()->isSuperAdmin();
+    $todayStr = \Carbon\Carbon::today()->translatedFormat('l, d F Y');
+    $intervalDays = (int) round($startDate->diffInDays($endDate) + 1);
+@endphp
+
+@section('title', 'Logsheet Trafo & Ruang Pendingin')
+@section('page-title', 'Trafo & Pendingin')
+@section('page-subtitle', 'Pencatatan Parameter Transformator Trafo A, Trafo B, & Sistem Pendingin Ruangan (AC)')
+
+@section('panel')
+<style>
+    input::-webkit-outer-spin-button,
+    input::-webkit-inner-spin-button {
+        -webkit-appearance: none !important;
+        margin: 0 !important;
+    }
+    input[type=number] {
+        -moz-appearance: textfield !important;
+    }
+    .badge-trip { background: rgba(239, 68, 68, 0.18); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.4); font-weight: 700; }
+    .badge-alarm { background: rgba(249, 115, 22, 0.18); color: #f97316; border: 1px solid rgba(249, 115, 22, 0.4); font-weight: 700; }
+    .badge-fanon { background: rgba(234, 179, 8, 0.18); color: #eab308; border: 1px solid rgba(234, 179, 8, 0.4); font-weight: 700; }
+    .badge-fanoff { background: rgba(16, 185, 129, 0.18); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.4); }
+    .badge-norm { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); }
+</style>
+
+<section class="panel" style="max-width:1300px; margin:0 auto;">
+    {{-- Header Sub Menu --}}
+    <div class="panel-head" style="align-items:flex-start; flex-wrap:wrap; gap:16px;">
+        <div>
+            <div style="display:flex; align-items:center; gap:8px;">
+                <span style="font-size:1.4rem;">⚡</span>
+                <h2 style="margin:0; font-size:1.35rem;">Sub Menu: Trafo &amp; Ruang Pendingin</h2>
+            </div>
+            <p style="color:var(--text-secondary); margin:4px 0 0; font-size:0.88rem;">
+                Monitoring harian suhu 3 channel, status operasional, noise, VRT, TCU Trafo A &amp; B, serta sistem pendingin ruangan (AC).
+            </p>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <a href="{{ route('public-area.index') }}" class="btn btn-sm">
+                ← Menu Public Area
+            </a>
+            <a href="{{ route('public-area.water.index') }}" class="btn btn-sm" style="background:rgba(56,189,248,0.12); color:#38bdf8; border:1px solid rgba(56,189,248,0.3);">
+                💧 Water Meter
+            </a>
+            <a href="{{ route('public-area.lvsb.index') }}" class="btn btn-sm" style="background:rgba(251,191,36,0.12); color:#fbbf24; border:1px solid rgba(251,191,36,0.3);">
+                ⚡ LVSB
+            </a>
+            <a href="{{ route('public-area.mvsb.index') }}" class="btn btn-sm" style="background:rgba(168,85,247,0.12); color:#c084fc; border:1px solid rgba(168,85,247,0.3);">
+                ⚡ MVSB
+            </a>
+
+            @if ($isSuperAdmin)
+                <a href="{{ route('public-area.manual.trafo') }}" class="btn btn-sm" style="background:rgba(234,179,8,0.18); color:#facc15; border:1px solid rgba(234,179,8,0.45); font-weight:700; display:inline-flex; align-items:center; gap:6px;" title="Input data back date secara manual (Khusus Super Admin)">
+                    <span>📅 Input Back Date (Terlewat)</span>
+                </a>
+            @endif
+
+            @if ($canManage)
+                <a href="{{ route('public-area.trafo.excel', ['start_date' => $startDate->toDateString(), 'end_date' => $endDate->toDateString(), 'preset' => $preset]) }}" class="btn btn-excel btn-sm" title="Export Excel Rekapitulasi Data Trafo">
+                    <svg viewBox="0 0 20 20" fill="currentColor" style="width:14px;height:14px;"><path d="M10.75 2.75a.75.75 0 0 0-1.5 0v8.614L6.295 8.235a.75.75 0 1 0-1.09 1.03l4.25 4.5a.75.75 0 0 0 1.09 0l4.25-4.5a.75.75 0 0 0-1.09-1.03l-2.955 3.129V2.75Z"/><path d="M3.5 12.75a.75.75 0 0 0-1.5 0v2.5A2.75 2.75 0 0 0 4.75 18h10.5A2.75 2.75 0 0 0 18 15.25v-2.5a.75.75 0 0 0-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5Z"/></svg>Export to Excel
+                </a>
+                <a href="{{ route('public-area.trafo.pdf', ['start_date' => $startDate->toDateString(), 'end_date' => $endDate->toDateString(), 'preset' => $preset]) }}" target="_blank" class="btn btn-pdf btn-sm" title="Export PDF Rekapitulasi Data (Grafik & Tabel)">
+                    <svg viewBox="0 0 20 20" fill="currentColor" style="width:14px;height:14px;"><path fill-rule="evenodd" d="M5 2.75C5 1.784 5.784 1 6.75 1h6.5c.966 0 1.75.784 1.75 1.75v3.552c.377.046.752.097 1.126.153A2.212 2.212 0 0 1 18 8.653v4.097A2.25 2.25 0 0 1 15.75 15h-.241l.305 1.984A1.75 1.75 0 0 1 14.084 19H5.915a1.75 1.75 0 0 1-1.73-2.016L4.492 15H4.25A2.25 2.25 0 0 1 2 12.75V8.653c0-1.082.775-2.034 1.874-2.198.374-.056.75-.107 1.127-.153L5 6.25v-3.5Zm8.5 3.397a41.533 41.533 0 0 0-7 0V2.75a.25.25 0 0 1 .25-.25h6.5a.25.25 0 0 1 .25.25v3.397ZM6.608 12.5a.25.25 0 0 0-.247.212l-.693 4.5a.25.25 0 0 0 .247.288h8.17a.25.25 0 0 0 .246-.288l-.692-4.5a.25.25 0 0 0-.247-.212H6.608Z" clip-rule="evenodd"/></svg>Export to PDF
+                </a>
+            @endif
+        </div>
+    </div>
+
+    {{-- ══════════════════════════════════════════════════════════════════════ --}}
+    {{-- INFORMASI PENTING BATAS SUHU OPERASIONAL TRAFO                         --}}
+    {{-- ══════════════════════════════════════════════════════════════════════ --}}
+    <div style="background:linear-gradient(135deg, rgba(239,68,68,0.08) 0%, rgba(249,115,22,0.08) 50%, rgba(234,179,8,0.08) 100%); border:1px solid rgba(239,68,68,0.28); border-radius:12px; padding:16px 20px; margin-bottom:20px; box-shadow:0 4px 15px rgba(0,0,0,0.15);">
+        <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+            <span style="font-size:1.2rem;">⚠️</span>
+            <strong style="font-size:0.95rem; color:var(--text-primary); text-transform:uppercase; letter-spacing:0.04em;">
+                Informasi Penting Batas Suhu Operasional Trafo
+            </strong>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+            <div style="background:var(--bg-card); border-left:4px solid #ef4444; border-radius:6px; padding:10px 14px;">
+                <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700;">BATAS KRITIS (TRIP)</div>
+                <div style="font-size:1.1rem; font-weight:800; color:#ef4444; margin:2px 0;">Suhu ≥ 135 °C</div>
+                <div style="font-size:0.75rem; color:var(--text-secondary);">Pemutusan otomatis sistem / Trip</div>
+            </div>
+            <div style="background:var(--bg-card); border-left:4px solid #f97316; border-radius:6px; padding:10px 14px;">
+                <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700;">PERINGATAN (ALARM)</div>
+                <div style="font-size:1.1rem; font-weight:800; color:#f97316; margin:2px 0;">Suhu ≥ 120 °C</div>
+                <div style="font-size:0.75rem; color:var(--text-secondary);">Alarm peringatan suhu tinggi berbunyi</div>
+            </div>
+            <div style="background:var(--bg-card); border-left:4px solid #eab308; border-radius:6px; padding:10px 14px;">
+                <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700;">KIPAS MENYALA (FAN ON)</div>
+                <div style="font-size:1.1rem; font-weight:800; color:#eab308; margin:2px 0;">Suhu ≥ 90 °C</div>
+                <div style="font-size:0.75rem; color:var(--text-secondary);">Kipas pendingin paksa otomatis aktif</div>
+            </div>
+            <div style="background:var(--bg-card); border-left:4px solid #10b981; border-radius:6px; padding:10px 14px;">
+                <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700;">KIPAS MATI (FAN OFF)</div>
+                <div style="font-size:1.1rem; font-weight:800; color:#10b981; margin:2px 0;">Suhu ≤ 70 °C</div>
+                <div style="font-size:0.75rem; color:var(--text-secondary);">Suhu aman normal, kipas pendingin padam</div>
+            </div>
+        </div>
+    </div>
+
+    {{-- ══════════════════════════════════════════════════════════════════════ --}}
+    {{-- TOOLBAR FILTER INTERVAL DATA                                           --}}
+    {{-- ══════════════════════════════════════════════════════════════════════ --}}
+    <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:12px; padding:14px 18px; margin-bottom:20px; box-shadow:var(--shadow-sm);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span style="font-size:0.75rem; text-transform:uppercase; font-weight:700; color:var(--text-muted); letter-spacing:0.04em;">Preset Interval:</span>
+                <a href="{{ route('public-area.trafo.index') }}" class="btn btn-sm {{ empty($preset) && !request()->filled('start_date') ? 'btn-primary' : '' }}" style="{{ empty($preset) && !request()->filled('start_date') ? 'background:#ef4444; color:#fff;' : 'background:var(--bg-card-subtle); border:1px solid var(--border); color:var(--text-secondary);' }} font-size:0.78rem; padding:4px 10px;">
+                    Bulan Ini
+                </a>
+                <a href="{{ route('public-area.trafo.index', ['preset' => '3m']) }}" class="btn btn-sm" style="{{ $preset === '3m' ? 'background:#ef4444; color:#fff;' : 'background:var(--bg-card-subtle); border:1px solid var(--border); color:var(--text-secondary);' }} font-size:0.78rem; padding:4px 10px;">
+                    3 Bulan
+                </a>
+                <a href="{{ route('public-area.trafo.index', ['preset' => '6m']) }}" class="btn btn-sm" style="{{ $preset === '6m' ? 'background:#ef4444; color:#fff;' : 'background:var(--bg-card-subtle); border:1px solid var(--border); color:var(--text-secondary);' }} font-size:0.78rem; padding:4px 10px;">
+                    6 Bulan
+                </a>
+                <a href="{{ route('public-area.trafo.index', ['preset' => '12m']) }}" class="btn btn-sm" style="{{ in_array($preset, ['12m', '1y'], true) ? 'background:#ef4444; color:#fff;' : 'background:var(--bg-card-subtle); border:1px solid var(--border); color:var(--text-secondary);' }} font-size:0.78rem; padding:4px 10px;">
+                    1 Tahun (Maks)
+                </a>
+            </div>
+
+            <form method="GET" action="{{ route('public-area.trafo.index') }}" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:0;">
+                <span style="font-size:0.75rem; color:var(--text-muted); font-weight:600;">Rentang:</span>
+                <input type="date" name="start_date" value="{{ $startDate->format('Y-m-d') }}" max="{{ today()->toDateString() }}" class="input" style="padding:4px 8px; font-size:0.8rem; width:135px;" title="Tanggal Mulai">
+                <span style="color:var(--text-muted); font-size:0.8rem;">s/d</span>
+                <input type="date" name="end_date" value="{{ $endDate->format('Y-m-d') }}" max="{{ today()->toDateString() }}" class="input" style="padding:4px 8px; font-size:0.8rem; width:135px;" title="Tanggal Selesai">
+                <button type="submit" class="btn btn-sm btn-primary" style="padding:5px 12px; font-size:0.8rem; background:#ef4444; border-color:#ef4444;">
+                    Filter
+                </button>
+            </form>
+        </div>
+    </div>
+
+    {{-- ══════════════════════════════════════════════════════════════════════ --}}
+    {{-- STATUS HARI INI CARD                                                   --}}
+    {{-- ══════════════════════════════════════════════════════════════════════ --}}
+    <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:12px; padding:18px 20px; margin-bottom:20px; box-shadow:var(--shadow-sm);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+            <div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:{{ $todayReading ? '#10b981' : '#f59e0b' }}; box-shadow:0 0 6px {{ $todayReading ? '#10b981' : '#f59e0b' }};"></span>
+                    <strong style="font-size:1.02rem;">Status Hari Ini: {{ $todayStr }}</strong>
+                </div>
+                <div style="font-size:0.85rem; color:var(--text-secondary); margin-top:4px;">
+                    @if($todayReading)
+                        Logsheet Trafo hari ini telah dicatat oleh <b>{{ $todayReading->user?->name ?? 'Teknisi' }}</b>
+                        pukul {{ $todayReading->updated_at->format('H:i') }} WIB.
+                        @php
+                            $thA = $todayReading->thresholdTrafoA();
+                            $thB = $todayReading->thresholdTrafoB();
+                        @endphp
+                        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:6px;">
+                            <span class="badge" style="background:{{ $thA['bg'] }}; color:{{ $thA['color'] }}; border:1px solid {{ $thA['border'] }}; font-size:0.75rem;">
+                                Trafo A: Max {{ $n($todayReading->maxSuhuTrafoA(), 1) }}°C ({{ $thA['label'] }})
+                            </span>
+                            <span class="badge" style="background:{{ $thB['bg'] }}; color:{{ $thB['color'] }}; border:1px solid {{ $thB['border'] }}; font-size:0.75rem;">
+                                Trafo B: Max {{ $n($todayReading->maxSuhuTrafoB(), 1) }}°C ({{ $thB['label'] }})
+                            </span>
+                            <span class="badge badge-norm" style="font-size:0.75rem;">
+                                AC: Ruang {{ $n($todayReading->ac_suhu_ruangan, 1) }}°C / Set {{ $n($todayReading->ac_set_point_suhu, 1) }}°C
+                            </span>
+                        </div>
+                    @else
+                        Belum ada pencatatan data Trafo A, Trafo B, dan AC untuk hari ini.
+                    @endif
+                </div>
+            </div>
+
+            <div>
+                @if($todayReading)
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <a href="{{ route('public-area.trafo.show', $todayReading) }}" class="btn btn-sm">
+                            Lihat Detail
+                        </a>
+                        <a href="{{ route('public-area.trafo.edit', $todayReading) }}" class="btn btn-sm btn-primary" style="background:#ef4444; border-color:#ef4444;">
+                            ✏️ Edit Data Hari Ini
+                        </a>
+                    </div>
+                @else
+                    <a href="{{ route('public-area.trafo.create') }}" class="btn btn-sm btn-primary" style="background:#ef4444; border-color:#ef4444; font-weight:700; padding:8px 16px;">
+                        ⚡ Catat Logsheet Trafo Hari Ini
+                    </a>
+                @endif
+            </div>
+        </div>
+    </div>
+
+    {{-- ══════════════════════════════════════════════════════════════════════ --}}
+    {{-- STATS METRIC CARDS                                                     --}}
+    {{-- ══════════════════════════════════════════════════════════════════════ --}}
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:16px; margin-bottom:24px;">
+        <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:12px; padding:16px; box-shadow:var(--shadow-sm);">
+            <div style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted); font-weight:700;">Rata-rata Suhu Trafo A</div>
+            <div style="font-size:1.6rem; font-weight:800; color:#ef4444; margin:6px 0;">
+                {{ $n($stats['avg_suhu_a'], 1) }} <small style="font-size:0.85rem; color:var(--text-muted);">°C</small>
+            </div>
+            <div style="font-size:0.75rem; color:var(--text-secondary);">
+                Dari {{ $stats['total_hari'] }} hari pencatatan pada interval ini
+            </div>
+        </div>
+
+        <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:12px; padding:16px; box-shadow:var(--shadow-sm);">
+            <div style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted); font-weight:700;">Rata-rata Suhu Trafo B</div>
+            <div style="font-size:1.6rem; font-weight:800; color:#f97316; margin:6px 0;">
+                {{ $n($stats['avg_suhu_b'], 1) }} <small style="font-size:0.85rem; color:var(--text-muted);">°C</small>
+            </div>
+            <div style="font-size:0.75rem; color:var(--text-secondary);">
+                Dari {{ $stats['total_hari'] }} hari pencatatan pada interval ini
+            </div>
+        </div>
+
+        <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:12px; padding:16px; box-shadow:var(--shadow-sm);">
+            <div style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted); font-weight:700;">Rata-rata Suhu Ruang AC</div>
+            <div style="font-size:1.6rem; font-weight:800; color:#38bdf8; margin:6px 0;">
+                {{ $n($stats['avg_suhu_ruang'], 1) }} <small style="font-size:0.85rem; color:var(--text-muted);">°C</small>
+            </div>
+            <div style="font-size:0.75rem; color:var(--text-secondary);">
+                Kondisi pendingin ruangan trafo
+            </div>
+        </div>
+
+        <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:12px; padding:16px; box-shadow:var(--shadow-sm);">
+            <div style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted); font-weight:700;">Indikator Peringatan</div>
+            <div style="display:flex; align-items:center; gap:8px; margin:8px 0;">
+                <span class="badge {{ $stats['count_trip'] > 0 ? 'badge-trip' : 'badge-fanoff' }}" style="font-size:0.75rem;">
+                    Trip: {{ $stats['count_trip'] }}
+                </span>
+                <span class="badge {{ $stats['count_alarm'] > 0 ? 'badge-alarm' : 'badge-fanoff' }}" style="font-size:0.75rem;">
+                    Alarm: {{ $stats['count_alarm'] }}
+                </span>
+                <span class="badge {{ $stats['count_fan_on'] > 0 ? 'badge-fanon' : 'badge-fanoff' }}" style="font-size:0.75rem;">
+                    Fan On: {{ $stats['count_fan_on'] }}
+                </span>
+            </div>
+            <div style="font-size:0.75rem; color:var(--text-secondary);">
+                {{ $stats['count_trip'] === 0 && $stats['count_alarm'] === 0 ? '✓ Kondisi temperatur aman terkendali' : 'Perlu perhatian khusus terhadap lonjakan suhu' }}
+            </div>
+        </div>
+    </div>
+
+    {{-- ══════════════════════════════════════════════════════════════════════ --}}
+    {{-- GRAFIK TREN SUHU                                                       --}}
+    {{-- ══════════════════════════════════════════════════════════════════════ --}}
+    @if(count($chartLabels) > 1)
+        <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:12px; padding:18px 20px; margin-bottom:24px; box-shadow:var(--shadow-sm);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+                <h3 style="margin:0; font-size:1.05rem; font-weight:700;">Grafik Tren Suhu Maksimum Trafo &amp; Ruangan (°C)</h3>
+                <div style="font-size:0.75rem; color:var(--text-muted);">
+                    Garis referensi batas: <b>Fan On 90°C</b> · <b>Alarm 120°C</b> · <b>Trip 135°C</b>
+                </div>
+            </div>
+            <div id="chart-trafo-temps" style="min-height:300px;"></div>
+        </div>
+    @endif
+
+    {{-- ══════════════════════════════════════════════════════════════════════ --}}
+    {{-- TABEL RIWAYAT LOGSHEET TRAFO                                           --}}
+    {{-- ══════════════════════════════════════════════════════════════════════ --}}
+    <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:12px; padding:18px 20px; box-shadow:var(--shadow-sm);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+            <div>
+                <h3 style="margin:0; font-size:1.08rem; font-weight:700;">Riwayat Pencatatan Logsheet Trafo</h3>
+                <span style="font-size:0.78rem; color:var(--text-muted);">
+                    Periode: {{ $startDate->translatedFormat('d M Y') }} s/d {{ $endDate->translatedFormat('d M Y') }} ({{ $rows->count() }} data)
+                </span>
+            </div>
+
+            @if($isSuperAdmin && $rows->count() > 0)
+                <div id="bulk-actions-bar" style="display:none; align-items:center; gap:8px; background:rgba(239,68,68,0.08); border:1px solid rgba(239,68,68,0.3); border-radius:8px; padding:6px 12px;">
+                    <span style="font-size:0.78rem; font-weight:700; color:var(--text-secondary);">
+                        <span id="bulk-selected-count">0</span> data dipilih:
+                    </span>
+                    <button type="button" class="btn btn-sm btn-success" id="btn-bulk-verify" style="font-size:0.75rem; padding:4px 10px;">
+                        ✓ Verifikasi Masal
+                    </button>
+                    <button type="button" class="btn btn-sm btn-danger" id="btn-bulk-destroy" style="font-size:0.75rem; padding:4px 10px;">
+                        🗑️ Hapus Masal
+                    </button>
+                </div>
+            @endif
+        </div>
+
+        @if($rows->isEmpty())
+            <div style="text-align:center; padding:36px 16px; color:var(--text-muted); font-size:0.9rem;">
+                Belum ada data pencatatan Logsheet Trafo pada interval tanggal terpilih.
+            </div>
+        @else
+            {{-- Tabel Desktop --}}
+            <div class="table-responsive" style="overflow-x:auto;">
+                <table class="table" style="width:100%; border-collapse:collapse; font-size:0.82rem;">
+                    <thead>
+                        <tr style="background:var(--bg-card-subtle); border-bottom:1px solid var(--border);">
+                            @if($isSuperAdmin)
+                                <th style="width:36px; text-align:center;">
+                                    <input type="checkbox" id="check-all" style="accent-color:#ef4444; cursor:pointer;">
+                                </th>
+                            @endif
+                            <th style="padding:10px 12px; text-align:left;">Tanggal</th>
+                            <th style="padding:10px 12px; text-align:center;">Trafo A (Suhu &amp; Status)</th>
+                            <th style="padding:10px 12px; text-align:center;">Trafo B (Suhu &amp; Status)</th>
+                            <th style="padding:10px 12px; text-align:center;">AC Ruangan</th>
+                            <th style="padding:10px 12px; text-align:center;">Dokumentasi Foto</th>
+                            <th style="padding:10px 12px; text-align:left;">Petugas</th>
+                            <th style="padding:10px 12px; text-align:center;">Status</th>
+                            <th style="padding:10px 12px; text-align:center; min-width:110px;">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($rows as $r)
+                            @php
+                                $thA = $r->thresholdTrafoA();
+                                $thB = $r->thresholdTrafoB();
+                            @endphp
+                            <tr style="border-bottom:1px solid var(--border); transition:background 0.15s ease;" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background='transparent'">
+                                @if($isSuperAdmin)
+                                    <td style="text-align:center;">
+                                        <input type="checkbox" name="bulk_ids[]" value="{{ $r->id }}" class="bulk-item-check" data-tanggal="{{ $r->tanggal->toDateString() }}" style="accent-color:#ef4444; cursor:pointer;">
+                                    </td>
+                                @endif
+                                <td style="padding:10px 12px; white-space:nowrap;">
+                                    <div style="font-weight:700; color:var(--text-primary);">{{ $r->tanggal->translatedFormat('d M Y') }}</div>
+                                    <div style="font-size:0.72rem; color:var(--text-muted);">{{ $r->tanggal->translatedFormat('l') }}</div>
+                                </td>
+
+                                {{-- Trafo A --}}
+                                <td style="padding:10px 12px; text-align:left;">
+                                    <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px;">
+                                        <span class="badge" style="background:{{ $thA['bg'] }}; color:{{ $thA['color'] }}; border:1px solid {{ $thA['border'] }}; font-size:0.72rem;">
+                                            Max {{ $n($r->maxSuhuTrafoA(), 1) }}°C
+                                        </span>
+                                        <span style="font-size:0.72rem; font-weight:600; color:{{ $r->trafo_a_status === 'Aktif' ? '#10b981' : '#ef4444' }};">
+                                            ● {{ $r->trafo_a_status }}
+                                        </span>
+                                    </div>
+                                    <div style="font-size:0.74rem; color:var(--text-secondary); line-height:1.4;">
+                                        Ch1: <b>{{ $n($r->trafo_a_suhu_ch1, 1) }}</b> · Ch2: <b>{{ $n($r->trafo_a_suhu_ch2, 1) }}</b> · Ch3: <b>{{ $n($r->trafo_a_suhu_ch3, 1) }}</b> °C
+                                    </div>
+                                    <div style="font-size:0.7rem; color:var(--text-muted); margin-top:2px;">
+                                        Noise: {{ $r->trafo_a_noise }} · VRT: {{ $r->trafo_a_vrt_status }} ({{ $r->trafo_a_vrt_mode }})
+                                    </div>
+                                </td>
+
+                                {{-- Trafo B --}}
+                                <td style="padding:10px 12px; text-align:left;">
+                                    <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px;">
+                                        <span class="badge" style="background:{{ $thB['bg'] }}; color:{{ $thB['color'] }}; border:1px solid {{ $thB['border'] }}; font-size:0.72rem;">
+                                            Max {{ $n($r->maxSuhuTrafoB(), 1) }}°C
+                                        </span>
+                                        <span style="font-size:0.72rem; font-weight:600; color:{{ $r->trafo_b_status === 'Aktif' ? '#10b981' : '#ef4444' }};">
+                                            ● {{ $r->trafo_b_status }}
+                                        </span>
+                                    </div>
+                                    <div style="font-size:0.74rem; color:var(--text-secondary); line-height:1.4;">
+                                        Ch1: <b>{{ $n($r->trafo_b_suhu_ch1, 1) }}</b> · Ch2: <b>{{ $n($r->trafo_b_suhu_ch2, 1) }}</b> · Ch3: <b>{{ $n($r->trafo_b_suhu_ch3, 1) }}</b> °C
+                                    </div>
+                                    <div style="font-size:0.7rem; color:var(--text-muted); margin-top:2px;">
+                                        Noise: {{ $r->trafo_b_noise }} · VRT: {{ $r->trafo_b_vrt_status }} ({{ $r->trafo_b_vrt_mode }})
+                                    </div>
+                                </td>
+
+                                {{-- AC Ruangan --}}
+                                <td style="padding:10px 12px; text-align:left; white-space:nowrap;">
+                                    <div style="font-size:0.8rem; font-weight:700; color:var(--text-primary);">
+                                        Ruang: {{ $n($r->ac_suhu_ruangan, 1) }}°C
+                                    </div>
+                                    <div style="font-size:0.72rem; color:var(--text-muted);">
+                                        Set: {{ $n($r->ac_set_point_suhu, 1) }}°C · Mode: {{ $r->ac_mode }}
+                                    </div>
+                                    <div style="font-size:0.7rem; color:var(--text-secondary);">
+                                        {{ $r->ac_unit_beroperasi }} Unit Operasi ({{ $r->ac_status }})
+                                    </div>
+                                </td>
+
+                                {{-- Foto --}}
+                                <td style="padding:10px 12px; text-align:center; white-space:nowrap;">
+                                    <div style="display:flex; justify-content:center; gap:6px;">
+                                        @if($r->trafo_a_foto_tcu)
+                                            <a href="{{ asset('storage/'.$r->trafo_a_foto_tcu) }}" target="_blank" class="btn btn-sm" style="padding:2px 6px; font-size:0.7rem;" title="Lihat Foto TCU Trafo A">
+                                                📷 TCU A
+                                            </a>
+                                        @endif
+                                        @if($r->trafo_b_foto_tcu)
+                                            <a href="{{ asset('storage/'.$r->trafo_b_foto_tcu) }}" target="_blank" class="btn btn-sm" style="padding:2px 6px; font-size:0.7rem;" title="Lihat Foto TCU Trafo B">
+                                                📷 TCU B
+                                            </a>
+                                        @endif
+                                        @if($r->ac_foto_remote)
+                                            <a href="{{ asset('storage/'.$r->ac_foto_remote) }}" target="_blank" class="btn btn-sm" style="padding:2px 6px; font-size:0.7rem;" title="Lihat Foto Remote AC">
+                                                📷 AC
+                                            </a>
+                                        @endif
+                                    </div>
+                                </td>
+
+                                {{-- Petugas --}}
+                                <td style="padding:10px 12px; white-space:nowrap;">
+                                    <div style="font-weight:600; color:var(--text-primary);">{{ $r->user?->name ?? 'User Terhapus' }}</div>
+                                    <div style="font-size:0.72rem; color:var(--text-muted);">{{ $r->created_at?->format('H:i') ? $r->created_at->format('H:i') . ' WIB' : '—' }}</div>
+                                </td>
+
+                                {{-- Status Verifikasi --}}
+                                <td style="padding:10px 12px; text-align:center; white-space:nowrap;">
+                                    @if ($r->isVerified())
+                                        <span class="badge badge-ok" style="font-size:0.72rem;" title="Diverifikasi {{ $r->verifier?->name ? 'oleh ' . $r->verifier->name : 'Otomatis' }} pada {{ $r->verified_at?->format('d/m/Y H:i') }}">
+                                            ✓ Terverifikasi
+                                        </span>
+                                    @else
+                                        <span class="badge badge-wait" style="font-size:0.72rem;">Menunggu</span>
+                                    @endif
+                                </td>
+
+                                {{-- Aksi --}}
+                                <td style="padding:10px 12px; text-align:center; white-space:nowrap;">
+                                    <div style="display:flex; justify-content:center; gap:4px;">
+                                        <a href="{{ route('public-area.trafo.show', $r) }}" class="btn btn-sm" style="padding:3px 8px; font-size:0.74rem;">
+                                            Detail
+                                        </a>
+
+                                        @if($canManage || ($r->user_id === auth()->id() && $r->tanggal->isToday()))
+                                            <a href="{{ route('public-area.trafo.edit', $r) }}" class="btn btn-sm" style="padding:3px 8px; font-size:0.74rem;">
+                                                Edit
+                                            </a>
+                                        @endif
+
+                                        @if($canManage && $r->needsVerification())
+                                            <form method="POST" action="{{ route('public-area.trafo.verify', $r) }}" style="display:inline;">
+                                                @csrf
+                                                <button type="submit" class="btn btn-sm btn-success" style="padding:3px 8px; font-size:0.74rem;">
+                                                    ✓ Verif
+                                                </button>
+                                            </form>
+                                        @endif
+
+                                        @if($isSuperAdmin || in_array(auth()->user()->role, ['admin', 'eng_admin', 'eng_spv'], true))
+                                            <form method="POST" action="{{ route('public-area.trafo.destroy', $r) }}" style="display:inline;" onsubmit="return confirm('Hapus permanen logsheet Trafo tanggal {{ $r->tanggal->translatedFormat('d F Y') }}?')">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-sm btn-danger" style="padding:3px 8px; font-size:0.74rem;">
+                                                    Hapus
+                                                </button>
+                                            </form>
+                                        @endif
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+
+            {{-- Mobile Cards --}}
+            <div class="mobile-only" style="margin-top:16px;">
+                @foreach($rows as $r)
+                    @php
+                        $thA = $r->thresholdTrafoA();
+                        $thB = $r->thresholdTrafoB();
+                    @endphp
+                    <div style="background:var(--bg-card-subtle); border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:12px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                @if($isSuperAdmin)
+                                    <input type="checkbox" name="bulk_ids[]" value="{{ $r->id }}" class="bulk-item-check" data-tanggal="{{ $r->tanggal->toDateString() }}" style="accent-color:#ef4444; cursor:pointer;">
+                                @endif
+                                <div>
+                                    <strong style="color:var(--text-primary); font-size:0.9rem;">{{ $r->tanggal->translatedFormat('D, d M Y') }}</strong>
+                                    <div style="font-size:0.72rem; color:var(--text-muted);">Oleh {{ $r->user?->name ?? 'User Terhapus' }} · {{ $r->created_at?->format('H:i') ? $r->created_at->format('H:i') . ' WIB' : '—' }}</div>
+                                </div>
+                            </div>
+                            <div>
+                                @if ($r->isVerified())
+                                    <span class="badge badge-ok" style="font-size:0.7rem;">✓ Terverifikasi</span>
+                                @else
+                                    <span class="badge badge-wait" style="font-size:0.7rem;">Menunggu</span>
+                                @endif
+                            </div>
+                        </div>
+
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0; font-size:0.78rem;">
+                            <div style="background:var(--bg-card); padding:8px; border-radius:6px; border:1px solid var(--border);">
+                                <div style="font-size:0.7rem; color:var(--text-muted); font-weight:700;">TRAFO A</div>
+                                <div style="font-weight:700; color:{{ $thA['color'] }}; margin:2px 0;">Max {{ $n($r->maxSuhuTrafoA(), 1) }}°C</div>
+                                <div style="font-size:0.7rem; color:var(--text-secondary);">Ch1: {{ $n($r->trafo_a_suhu_ch1, 1) }} | Ch2: {{ $n($r->trafo_a_suhu_ch2, 1) }} | Ch3: {{ $n($r->trafo_a_suhu_ch3, 1) }}</div>
+                            </div>
+
+                            <div style="background:var(--bg-card); padding:8px; border-radius:6px; border:1px solid var(--border);">
+                                <div style="font-size:0.7rem; color:var(--text-muted); font-weight:700;">TRAFO B</div>
+                                <div style="font-weight:700; color:{{ $thB['color'] }}; margin:2px 0;">Max {{ $n($r->maxSuhuTrafoB(), 1) }}°C</div>
+                                <div style="font-size:0.7rem; color:var(--text-secondary);">Ch1: {{ $n($r->trafo_b_suhu_ch1, 1) }} | Ch2: {{ $n($r->trafo_b_suhu_ch2, 1) }} | Ch3: {{ $n($r->trafo_b_suhu_ch3, 1) }}</div>
+                            </div>
+                        </div>
+
+                        <div style="font-size:0.75rem; color:var(--text-secondary); margin-bottom:10px;">
+                            ❄️ <b>AC:</b> Ruang {{ $n($r->ac_suhu_ruangan, 1) }}°C · Set {{ $n($r->ac_set_point_suhu, 1) }}°C · {{ $r->ac_unit_beroperasi }} Unit
+                        </div>
+
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                            <div style="display:flex; gap:6px;">
+                                @if($r->trafo_a_foto_tcu)
+                                    <a href="{{ asset('storage/'.$r->trafo_a_foto_tcu) }}" target="_blank" class="btn btn-sm" style="font-size:0.7rem; padding:2px 6px;">📷 TCU A</a>
+                                @endif
+                                @if($r->trafo_b_foto_tcu)
+                                    <a href="{{ asset('storage/'.$r->trafo_b_foto_tcu) }}" target="_blank" class="btn btn-sm" style="font-size:0.7rem; padding:2px 6px;">📷 TCU B</a>
+                                @endif
+                                @if($r->ac_foto_remote)
+                                    <a href="{{ asset('storage/'.$r->ac_foto_remote) }}" target="_blank" class="btn btn-sm" style="font-size:0.7rem; padding:2px 6px;">📷 AC</a>
+                                @endif
+                            </div>
+
+                            <div style="display:flex; gap:6px;">
+                                <a href="{{ route('public-area.trafo.show', $r) }}" class="btn btn-sm" style="font-size:0.75rem; padding:4px 8px;">Detail</a>
+                                @if($canManage || ($r->user_id === auth()->id() && $r->tanggal->isToday()))
+                                    <a href="{{ route('public-area.trafo.edit', $r) }}" class="btn btn-sm" style="font-size:0.75rem; padding:4px 8px;">Edit</a>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+    </div>
+</section>
+
+{{-- Script Chart & Bulk Actions --}}
+@if(count($chartLabels) > 1)
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const chartOptions = {
+                chart: {
+                    type: 'line',
+                    height: 320,
+                    toolbar: { show: false },
+                    animations: { enabled: true },
+                    background: 'transparent'
+                },
+                series: [
+                    {
+                        name: 'Trafo A Max (°C)',
+                        data: {!! json_encode($chartTrafoA) !!}
+                    },
+                    {
+                        name: 'Trafo B Max (°C)',
+                        data: {!! json_encode($chartTrafoB) !!}
+                    },
+                    {
+                        name: 'Suhu Ruangan AC (°C)',
+                        data: {!! json_encode($chartSuhuRuang) !!}
+                    }
+                ],
+                xaxis: {
+                    categories: {!! json_encode($chartLabels) !!},
+                    labels: { style: { colors: 'var(--text-muted)', fontSize: '11px' } }
+                },
+                yaxis: {
+                    labels: {
+                        formatter: function (v) { return v ? v.toFixed(0) + '°C' : ''; },
+                        style: { colors: 'var(--text-muted)', fontSize: '11px' }
+                    }
+                },
+                colors: ['#ef4444', '#f97316', '#38bdf8'],
+                stroke: { width: [3, 3, 2], curve: 'smooth' },
+                markers: { size: 4 },
+                annotations: {
+                    yaxis: [
+                        {
+                            y: 90,
+                            borderColor: '#eab308',
+                            borderWidth: 1.5,
+                            strokeDashArray: 4,
+                            label: {
+                                text: 'Fan On (90°C)',
+                                style: { color: '#fff', background: '#eab308', fontSize: '10px' }
+                            }
+                        },
+                        {
+                            y: 120,
+                            borderColor: '#f97316',
+                            borderWidth: 1.5,
+                            strokeDashArray: 4,
+                            label: {
+                                text: 'Alarm (120°C)',
+                                style: { color: '#fff', background: '#f97316', fontSize: '10px' }
+                            }
+                        },
+                        {
+                            y: 135,
+                            borderColor: '#ef4444',
+                            borderWidth: 1.5,
+                            strokeDashArray: 4,
+                            label: {
+                                text: 'Trip (135°C)',
+                                style: { color: '#fff', background: '#ef4444', fontSize: '10px' }
+                            }
+                        }
+                    ]
+                },
+                tooltip: {
+                    theme: 'dark',
+                    y: {
+                        formatter: function (v) { return v !== null ? v.toFixed(1) + ' °C' : '—'; }
+                    }
+                },
+                legend: {
+                    position: 'top',
+                    horizontalAlign: 'right',
+                    labels: { colors: 'var(--text-secondary)' }
+                }
+            };
+
+            const chartEl = document.querySelector('#chart-trafo-temps');
+            if (chartEl) {
+                const chart = new ApexCharts(chartEl, chartOptions);
+                chart.render();
+            }
+        });
+    </script>
+@endif
+
+@if($isSuperAdmin)
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const checkAll = document.getElementById('check-all');
+            const itemChecks = document.querySelectorAll('.bulk-item-check');
+            const bulkBar = document.getElementById('bulk-actions-bar');
+            const countLabel = document.getElementById('bulk-selected-count');
+            const btnVerify = document.getElementById('btn-bulk-verify');
+            const btnDestroy = document.getElementById('btn-bulk-destroy');
+
+            function updateBulkState() {
+                const checked = Array.from(itemChecks).filter(c => c.checked);
+                if (countLabel) countLabel.textContent = checked.length;
+                if (bulkBar) bulkBar.style.display = checked.length > 0 ? 'inline-flex' : 'none';
+                if (checkAll) {
+                    checkAll.checked = checked.length === itemChecks.length && itemChecks.length > 0;
+                    checkAll.indeterminate = checked.length > 0 && checked.length < itemChecks.length;
+                }
+            }
+
+            if (checkAll) {
+                checkAll.addEventListener('change', function () {
+                    itemChecks.forEach(c => c.checked = checkAll.checked);
+                    updateBulkState();
+                });
+            }
+
+            itemChecks.forEach(c => c.addEventListener('change', updateBulkState));
+
+            if (btnVerify) {
+                btnVerify.addEventListener('click', function () {
+                    const ids = Array.from(itemChecks).filter(c => c.checked).map(c => c.value);
+                    if (!ids.length) return alert('Pilih data terlebih dahulu.');
+                    if (!confirm(`Verifikasi ${ids.length} data Logsheet Trafo terpilih?`)) return;
+
+                    const form = document.createElement('form');
+                    form.method = 'POST';
+                    form.action = '{{ route("public-area.trafo.bulk.verify") }}';
+                    form.innerHTML = '@csrf' + ids.map(id => `<input type="hidden" name="ids[]" value="${id}">`).join('');
+                    document.body.appendChild(form);
+                    form.submit();
+                });
+            }
+
+            if (btnDestroy) {
+                btnDestroy.addEventListener('click', function () {
+                    const ids = Array.from(itemChecks).filter(c => c.checked).map(c => c.value);
+                    if (!ids.length) return alert('Pilih data terlebih dahulu.');
+                    if (!confirm(`PERINGATAN: Hapus permanen ${ids.length} data Logsheet Trafo terpilih beserta file foto?`)) return;
+
+                    const form = document.createElement('form');
+                    form.method = 'POST';
+                    form.action = '{{ route("public-area.trafo.bulk.destroy") }}';
+                    form.innerHTML = '@csrf' + ids.map(id => `<input type="hidden" name="ids[]" value="${id}">`).join('');
+                    document.body.appendChild(form);
+                    form.submit();
+                });
+            }
+        });
+    </script>
+@endif
+@endsection

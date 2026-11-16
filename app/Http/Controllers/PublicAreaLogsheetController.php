@@ -36,6 +36,9 @@ class PublicAreaLogsheetController extends Controller
         // Ambil data hari ini untuk MVSB Incoming From PLN
         $todayMvsb = \App\Models\PublicAreaMvsbReading::whereDate('tanggal', $today)->first();
 
+        // Ambil data hari ini untuk Trafo & Sistem Pendingin Ruangan
+        $todayTrafo = \App\Models\PublicAreaTrafoReading::whereDate('tanggal', $today)->first();
+
         // Stand terakhir sebelumnya
         $prevWater = [];
         foreach ($waterMeters as $key => $meta) {
@@ -51,6 +54,7 @@ class PublicAreaLogsheetController extends Controller
             'todayWater',
             'todayLvsb',
             'todayMvsb',
+            'todayTrafo',
             'prevWater',
             'waterCountDone',
             'waterTotalCount'

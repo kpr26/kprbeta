@@ -186,6 +186,58 @@
                 </svg>
             </a>
         </div>
+
+        {{-- 4. SUB MENU: TRAFO & SISTEM PENDINGIN RUANGAN --}}
+        @if(!auth()->user()->isGm())
+        <div class="logsheet-choice-card logsheet-choice-card--trafo">
+            <div>
+                <div class="choice-card-head">
+                    <div class="choice-icon-wrap choice-icon-wrap--trafo">
+                        <svg viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M10 2a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 10 2ZM4.25 5.5a.75.75 0 0 1 .75-.75h10a.75.75 0 0 1 0 1.5H5a.75.75 0 0 1-.75-.75ZM2 8.75A2.75 2.75 0 0 1 4.75 6h10.5A2.75 2.75 0 0 1 18 8.75v5.5A2.75 2.75 0 0 1 15.25 17H4.75A2.75 2.75 0 0 1 2 14.25v-5.5Zm3.5 2.25a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm4 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm5 1a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z" clip-rule="evenodd"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="choice-title">Trafo &amp; Pendingin</h3>
+                        <span class="choice-subtitle">Trafo A, Trafo B, &amp; AC Ruangan</span>
+                    </div>
+                </div>
+
+                <p class="choice-desc">
+                    Monitoring parameter temperatur 3 channel, status operasional, noise, modul VRT, TCU Trafo A &amp; B, serta sistem pendingin ruangan (AC).
+                </p>
+
+                <div class="choice-status-box">
+                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                        <span class="choice-status-label">Status Hari Ini</span>
+                        @if($todayTrafo)
+                            <span class="badge badge-ok" style="font-size:0.75rem;">✓ Sudah Dicatat</span>
+                        @else
+                            <span class="badge badge-wait" style="font-size:0.75rem;">Belum Dicatat</span>
+                        @endif
+                    </div>
+
+                    <div style="font-size:0.82rem; color:var(--text-secondary); line-height:1.5;">
+                        @if($todayTrafo)
+                            Trafo A: <b>Max {{ $n($todayTrafo->maxSuhuTrafoA(), 1) }} °C</b> ({{ $todayTrafo->trafo_a_status }})<br>
+                            Trafo B: <b>Max {{ $n($todayTrafo->maxSuhuTrafoB(), 1) }} °C</b> ({{ $todayTrafo->trafo_b_status }})<br>
+                            AC Ruangan: <b>{{ $n($todayTrafo->ac_suhu_ruangan, 1) }} °C</b> (Set: {{ $n($todayTrafo->ac_set_point_suhu, 1) }} °C)<br>
+                            <span style="font-size:0.75rem; color:var(--text-muted);">Dicatat oleh {{ $todayTrafo->user?->name ?? 'Teknisi' }}</span>
+                        @else
+                            Belum ada pencatatan Trafo hari ini.
+                        @endif
+                    </div>
+                </div>
+            </div>
+
+            <a href="{{ route('public-area.trafo.index') }}" class="choice-btn-cta choice-btn-cta--trafo">
+                <span>Buka Sub Menu Trafo</span>
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M3 10a.75.75 0 0 1 .75-.75h10.638L10.23 5.29a.75.75 0 1 1 1.04-1.08l5.5 5.25a.75.75 0 0 1 0 1.08l-5.5 5.25a.75.75 0 1 1-1.04-1.08l4.158-3.96H3.75A.75.75 0 0 1 3 10Z" clip-rule="evenodd"/>
+                </svg>
+            </a>
+        </div>
+        @endif
     </div>
 </div>
 @endsection

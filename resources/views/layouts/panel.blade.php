@@ -163,6 +163,10 @@
                             <span style="color:var(--purple); font-size:1.05rem; line-height:1;">⚡</span>
                             <span>Manual MVSB 20kV</span>
                         </a>
+                        <a href="{{ route('public-area.manual.trafo') }}" class="user-dropdown-item" role="menuitem">
+                            <span style="color:#ef4444; font-size:1.05rem; line-height:1;">⚡</span>
+                            <span>Manual Trafo</span>
+                        </a>
                     @endif
 
                     <div class="user-dropdown-divider"></div>
@@ -268,6 +272,13 @@
                 MVSB
             </a>
 
+            @if(! $authUser->isGm())
+            <a href="{{ route('public-area.trafo.index') }}" class="nav-item {{ request()->routeIs('public-area.trafo.*') ? 'nav-item--active' : '' }}" style="padding-left:24px;">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" style="color:#ef4444; width:16px; height:16px;"><path fill-rule="evenodd" d="M10 2a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 10 2ZM4.25 5.5a.75.75 0 0 1 .75-.75h10a.75.75 0 0 1 0 1.5H5a.75.75 0 0 1-.75-.75ZM2 8.75A2.75 2.75 0 0 1 4.75 6h10.5A2.75 2.75 0 0 1 18 8.75v5.5A2.75 2.75 0 0 1 15.25 17H4.75A2.75 2.75 0 0 1 2 14.25v-5.5Zm3.5 2.25a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm4 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm5 1a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z" clip-rule="evenodd"/></svg>
+                Trafo
+            </a>
+            @endif
+
             {{-- Menu Billing System (Tampil Untuk Semua Role) --}}
             <div class="sidebar-section-title" style="padding:14px 12px 4px; font-size:0.7rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.06em; display:flex; align-items:center; gap:6px;">
                 <span>Billing System</span>
@@ -354,6 +365,11 @@
             <a href="{{ route('public-area.manual.mvsb') }}" class="nav-item {{ request()->routeIs('public-area.manual.mvsb*') ? 'nav-item--active' : '' }}">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" style="color:var(--purple);"><path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0 1 12 2v5h4a1 1 0 0 1 .82 1.573l-7 10A1 1 0 0 1 8 18v-5H4a1 1 0 0 1-.82-1.573l7-10a1 1 0 0 1 1.12-.381Z" clip-rule="evenodd"/></svg>
                 Manual MVSB (Terlewat)
+            </a>
+
+            <a href="{{ route('public-area.manual.trafo') }}" class="nav-item {{ request()->routeIs('public-area.manual.trafo*') ? 'nav-item--active' : '' }}">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" style="color:#ef4444;"><path fill-rule="evenodd" d="M10 2a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 10 2ZM4.25 5.5a.75.75 0 0 1 .75-.75h10a.75.75 0 0 1 0 1.5H5a.75.75 0 0 1-.75-.75ZM2 8.75A2.75 2.75 0 0 1 4.75 6h10.5A2.75 2.75 0 0 1 18 8.75v5.5A2.75 2.75 0 0 1 15.25 17H4.75A2.75 2.75 0 0 1 2 14.25v-5.5Zm3.5 2.25a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm4 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm5 1a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z" clip-rule="evenodd"/></svg>
+                Manual Trafo (Terlewat)
             </a>
             @endif
 
@@ -527,6 +543,10 @@
                             <a href="{{ route('public-area.manual.mvsb') }}" class="user-dropdown-item" role="menuitem">
                                 <span style="color:var(--purple); font-size:1.05rem; line-height:1;">⚡</span>
                                 <span>Manual MVSB 20kV</span>
+                            </a>
+                            <a href="{{ route('public-area.manual.trafo') }}" class="user-dropdown-item" role="menuitem">
+                                <span style="color:#ef4444; font-size:1.05rem; line-height:1;">⚡</span>
+                                <span>Manual Trafo</span>
                             </a>
                         @endif
 

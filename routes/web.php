@@ -8,6 +8,7 @@ use App\Http\Controllers\LogsheetController;
 use App\Http\Controllers\PublicAreaLogsheetController;
 use App\Http\Controllers\PublicAreaLvsbController;
 use App\Http\Controllers\PublicAreaMvsbController;
+use App\Http\Controllers\PublicAreaTrafoController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\GmMonitoringController;
 use App\Http\Controllers\WhatsappSettingController;
@@ -210,6 +211,16 @@ Route::middleware('auth')->group(function () {
         Route::get('/mvsb/export/excel', [PublicAreaMvsbController::class, 'exportExcel'])->name('mvsb.excel');
         Route::get('/mvsb/export/pdf', [PublicAreaMvsbController::class, 'exportPdf'])->name('mvsb.pdf');
 
+        // Sub Menu 4: Trafo (Transformator & Sistem Pendingin Ruangan AC)
+        Route::get('/trafo', [PublicAreaTrafoController::class, 'index'])->name('trafo.index');
+        Route::get('/trafo/input', [PublicAreaTrafoController::class, 'create'])->name('trafo.create');
+        Route::post('/trafo/store', [PublicAreaTrafoController::class, 'store'])->name('trafo.store');
+        Route::get('/trafo/detail/{reading}', [PublicAreaTrafoController::class, 'show'])->name('trafo.show')->whereNumber('reading');
+        Route::post('/trafo/verify/{reading}', [PublicAreaTrafoController::class, 'verify'])->name('trafo.verify')->whereNumber('reading');
+        Route::delete('/trafo/destroy/{reading}', [PublicAreaTrafoController::class, 'destroy'])->name('trafo.destroy')->whereNumber('reading');
+        Route::get('/trafo/export/excel', [PublicAreaTrafoController::class, 'exportExcel'])->name('trafo.excel');
+        Route::get('/trafo/export/pdf', [PublicAreaTrafoController::class, 'exportPdf'])->name('trafo.pdf');
+
         // Alias URL electricity lama dialihkan langsung ke LVSB
         Route::redirect('/electricity', '/logsheet-public-area/lvsb')->name('electricity.index');
         Route::redirect('/electricity/input', '/logsheet-public-area/lvsb/input')->name('electricity.create');
@@ -238,6 +249,9 @@ Route::middleware('auth')->group(function () {
             Route::get('/mvsb/edit/{reading}', [PublicAreaMvsbController::class, 'edit'])->name('mvsb.edit')->whereNumber('reading');
             Route::match(['put', 'patch', 'post'], '/mvsb/update/{reading}', [PublicAreaMvsbController::class, 'update'])->name('mvsb.update')->whereNumber('reading');
 
+            Route::get('/trafo/edit/{reading}', [PublicAreaTrafoController::class, 'edit'])->name('trafo.edit')->whereNumber('reading');
+            Route::match(['put', 'patch', 'post'], '/trafo/update/{reading}', [PublicAreaTrafoController::class, 'update'])->name('trafo.update')->whereNumber('reading');
+
             // Aksi Masal Public Area (Verifikasi Masal & Hapus Masal Maksimal 1 Bulan)
             Route::post('/water/bulk-verify', [PublicAreaLogsheetController::class, 'bulkVerifyWater'])->name('water.bulk.verify');
             Route::post('/water/bulk-destroy', [PublicAreaLogsheetController::class, 'bulkDestroyWater'])->name('water.bulk.destroy');
@@ -247,6 +261,9 @@ Route::middleware('auth')->group(function () {
 
             Route::post('/mvsb/bulk-verify', [PublicAreaMvsbController::class, 'bulkVerify'])->name('mvsb.bulk.verify');
             Route::post('/mvsb/bulk-destroy', [PublicAreaMvsbController::class, 'bulkDestroy'])->name('mvsb.bulk.destroy');
+
+            Route::post('/trafo/bulk-verify', [PublicAreaTrafoController::class, 'bulkVerify'])->name('trafo.bulk.verify');
+            Route::post('/trafo/bulk-destroy', [PublicAreaTrafoController::class, 'bulkDestroy'])->name('trafo.bulk.destroy');
             // Bulk Input Manual Water Public Area (Unggah Excel 1 Bulan)
             Route::get('/bulk/water', [PublicAreaLogsheetController::class, 'createBulkWater'])->name('bulk.water');
             Route::post('/bulk/water', [PublicAreaLogsheetController::class, 'storeBulkWater'])->name('bulk.water.store');
@@ -266,6 +283,11 @@ Route::middleware('auth')->group(function () {
             Route::get('/manual/mvsb', [PublicAreaMvsbController::class, 'createManual'])->name('manual.mvsb');
             Route::post('/manual/mvsb', [PublicAreaMvsbController::class, 'storeManual'])->name('manual.mvsb.store');
             Route::get('/manual/mvsb/reference', [PublicAreaMvsbController::class, 'referenceManual'])->name('manual.mvsb.reference');
+
+            // Manual Trafo
+            Route::get('/manual/trafo', [PublicAreaTrafoController::class, 'createManual'])->name('manual.trafo');
+            Route::post('/manual/trafo', [PublicAreaTrafoController::class, 'storeManual'])->name('manual.trafo.store');
+            Route::get('/manual/trafo/reference', [PublicAreaTrafoController::class, 'referenceManual'])->name('manual.trafo.reference');
         });
     });
 
@@ -274,9 +296,11 @@ Route::middleware('auth')->group(function () {
     Route::redirect('/public-area/water', '/logsheet-public-area/water');
     Route::redirect('/public-area/lvsb', '/logsheet-public-area/lvsb');
     Route::redirect('/public-area/mvsb', '/logsheet-public-area/mvsb');
+    Route::redirect('/public-area/trafo', '/logsheet-public-area/trafo');
     Route::redirect('/public-area/manual/water', '/logsheet-public-area/manual/water');
     Route::redirect('/public-area/manual/lvsb', '/logsheet-public-area/manual/lvsb');
     Route::redirect('/public-area/manual/mvsb', '/logsheet-public-area/manual/mvsb');
+    Route::redirect('/public-area/manual/trafo', '/logsheet-public-area/manual/trafo');
 
     // ── Daily Log Book (Pekerjaan Harian Teknisi) ──
     Route::get('/daily-log', [DailyLogBookController::class, 'index'])->name('daily-log.index');
