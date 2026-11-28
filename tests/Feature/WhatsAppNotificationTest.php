@@ -218,4 +218,17 @@ class WhatsAppNotificationTest extends TestCase
         $this->assertContains('628121111111', $allTargets);
         $this->assertNotContains('628122222222', $allTargets);
     }
+
+    public function test_web_cron_trigger_executes_scheduler_successfully(): void
+    {
+        $response = $this->get('/cron/trigger-schedule/kprbeta-cron-secret-2026');
+        $response->assertOk()
+            ->assertJson([
+                'status'  => true,
+                'message' => 'Laravel Scheduler executed successfully via Web-Cron',
+            ]);
+
+        // Invalid key must be rejected with 403
+        $this->get('/cron/trigger-schedule/wrong-key')->assertForbidden();
+    }
 }

@@ -363,3 +363,20 @@ Route::middleware('auth')->group(function () {
         });
     });
 });
+
+// ── Web-Cron Fallback Trigger (Bypass Shell & Server Cron Restrictions) ──
+Route::get('/cron/trigger-schedule/{key}', function ($key) {
+    $expectedKey = config('app.cron_key', 'kprbeta-cron-secret-2026');
+    abort_unless($key === $expectedKey, 403, 'Akses ditolak: Kunci Cron tidak valid.');
+
+    Illuminate\Support\Facades\Artisan::call('schedule:run');
+    $output = Illuminate\Support\Facades\Artisan::output();
+
+    return response()->json([
+        'status'    => true,
+        'message'   => 'Laravel Scheduler executed successfully via Web-Cron',
+        'output'    => trim($output) ?: 'No tasks due at this minute',
+        'timestamp' => now('Asia/Jakarta')->toDateTimeString(),
+    ]);
+})->name('cron.web-trigger');
+
