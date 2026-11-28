@@ -82,8 +82,10 @@
     .chart-container { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; background: #ffffff; margin-bottom: 10px; page-break-inside: avoid; }
 
     .sign { display: flex; justify-content: space-between; margin-top: 20px; text-align: center; font-size: 8pt; page-break-inside: avoid; }
-    .sign div { width: 220px; }
-    .sign .line { margin-top: 45px; border-top: 1px solid #000; padding-top: 3px; }
+    .sign .sign-box-item { width: 220px; }
+    .sign .sign-space { height: 46px; display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+    .sign .sign-img { max-height: 42px; max-width: 140px; object-fit: contain; display: block; margin: 0 auto; }
+    .sign .line { border-top: 1px solid #000; padding-top: 3px; }
 
     @media print { 
         .bar { display: none; } 
@@ -356,9 +358,30 @@
         </tbody>
     </table>
 
+    @php
+        $lastTeknisiUser = $rows->last()?->user;
+        $approverUser = auth()->user();
+    @endphp
+
     <div class="sign">
-        <div>Dibuat oleh,<div class="line">Teknisi Pengawas</div></div>
-        <div>Diperiksa &amp; Disetujui,<div class="line">{{ auth()->user()->name }} (Supervisor / Admin)</div></div>
+        <div class="sign-box-item">
+            <div>Dibuat oleh,</div>
+            <div class="sign-space">
+                @if($lastTeknisiUser && $lastTeknisiUser->hasSignature())
+                    <img src="{{ $lastTeknisiUser->signature_data_uri ?? $lastTeknisiUser->signature_url }}" alt="Tanda Tangan {{ $lastTeknisiUser->name }}" class="sign-img">
+                @endif
+            </div>
+            <div class="line">{{ $lastTeknisiUser?->name ?? 'Teknisi Pengawas' }}</div>
+        </div>
+        <div class="sign-box-item">
+            <div>Diperiksa &amp; Disetujui,</div>
+            <div class="sign-space">
+                @if($approverUser && $approverUser->hasSignature())
+                    <img src="{{ $approverUser->signature_data_uri ?? $approverUser->signature_url }}" alt="Tanda Tangan {{ $approverUser->name }}" class="sign-img">
+                @endif
+            </div>
+            <div class="line">{{ $approverUser ? $approverUser->name : 'Supervisor / Admin' }} (Supervisor / Admin)</div>
+        </div>
     </div>
 </div>
 

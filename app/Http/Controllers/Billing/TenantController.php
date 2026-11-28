@@ -155,14 +155,19 @@ class TenantController extends Controller
         $firstTenant = $orderedTenants->first();
         $lastTenant  = $orderedTenants->last();
 
+        $driver = \Illuminate\Support\Facades\DB::connection()->getDriverName();
+        $distinctMonthExpr = $driver === 'sqlite'
+            ? "COUNT(DISTINCT (periode_tahun || '-' || periode_bulan)) as total"
+            : "COUNT(DISTINCT CONCAT(periode_tahun, '-', periode_bulan)) as total";
+
         $totalEnergyMonths = (int) ($tenant->energyReadings()
             ->reorder()
-            ->selectRaw('COUNT(DISTINCT CONCAT(periode_tahun, "-", periode_bulan)) as total')
+            ->selectRaw($distinctMonthExpr)
             ->value('total') ?? 0);
 
         $totalWaterMonths = (int) ($tenant->waterReadings()
             ->reorder()
-            ->selectRaw('COUNT(DISTINCT CONCAT(periode_tahun, "-", periode_bulan)) as total')
+            ->selectRaw($distinctMonthExpr)
             ->value('total') ?? 0);
 
         $energyReadings = $tenant->energyReadings()

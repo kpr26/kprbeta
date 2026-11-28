@@ -30,8 +30,10 @@
     td.c { text-align: center; }
     tfoot td { font-weight: bold; background: #fef3c7; }
     .sign { display: flex; justify-content: space-between; margin-top: 28px; text-align: center; font-size: 8.5pt; }
-    .sign div { width: 220px; }
-    .sign .line { margin-top: 55px; border-top: 1px solid #000; padding-top: 4px; }
+    .sign .sign-box-item { width: 220px; }
+    .sign .sign-space { height: 48px; display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+    .sign .sign-img { max-height: 44px; max-width: 140px; object-fit: contain; display: block; margin: 0 auto; }
+    .sign .line { border-top: 1px solid #000; padding-top: 4px; }
     @media print { .bar { display: none; } .page { padding: 0; } th { -webkit-print-color-adjust: exact; print-color-adjust: exact; } tfoot td { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
 </style>
 </head>
@@ -118,9 +120,30 @@
         @endif
     </table>
 
+    @php
+        $lastTeknisiUser = $rows->last()?->user;
+        $approverUser = auth()->user();
+    @endphp
+
     <div class="sign">
-        <div>Dibuat oleh,<div class="line">Teknisi Pengawas</div></div>
-        <div>Diperiksa &amp; Disetujui,<div class="line">{{ auth()->user()->name }} (Supervisor / Admin)</div></div>
+        <div class="sign-box-item">
+            <div>Dibuat oleh,</div>
+            <div class="sign-space">
+                @if($lastTeknisiUser && $lastTeknisiUser->hasSignature())
+                    <img src="{{ $lastTeknisiUser->signature_data_uri ?? $lastTeknisiUser->signature_url }}" alt="Tanda Tangan {{ $lastTeknisiUser->name }}" class="sign-img">
+                @endif
+            </div>
+            <div class="line">{{ $lastTeknisiUser?->name ?? 'Teknisi Pengawas' }}</div>
+        </div>
+        <div class="sign-box-item">
+            <div>Diperiksa &amp; Disetujui,</div>
+            <div class="sign-space">
+                @if($approverUser && $approverUser->hasSignature())
+                    <img src="{{ $approverUser->signature_data_uri ?? $approverUser->signature_url }}" alt="Tanda Tangan {{ $approverUser->name }}" class="sign-img">
+                @endif
+            </div>
+            <div class="line">{{ $approverUser ? $approverUser->name : 'Supervisor / Admin' }} (Supervisor / Admin)</div>
+        </div>
     </div>
 </div>
 <script>window.addEventListener('load', () => setTimeout(() => window.print(), 400));</script>

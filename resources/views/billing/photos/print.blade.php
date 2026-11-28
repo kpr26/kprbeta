@@ -285,10 +285,27 @@
             text-align: center;
         }
 
-        .sign-box p {
+        .sign-box .sign-title {
             font-size: 11.5px;
+            font-weight: 600;
             color: var(--text-muted);
-            margin-bottom: 50px;
+            margin-bottom: 6px;
+        }
+
+        .sign-box .sign-space {
+            height: 52px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 6px;
+        }
+
+        .sign-box .sign-img {
+            max-height: 48px;
+            max-width: 140px;
+            object-fit: contain;
+            display: block;
+            margin: 0 auto;
         }
 
         .sign-box .sign-line {
@@ -356,7 +373,8 @@
             $regE = $tEnergies->firstWhere('meter_type', 'regular') ?? $tEnergies->where('meter_type', '!=', 'ev')->first();
             $evE  = $tEnergies->firstWhere('meter_type', 'ev');
             $w    = $waterReadings->get($t->id);
-            $petugasName = $regE?->user?->name ?? $evE?->user?->name ?? $w?->user?->name ?? 'Teknisi Engineering';
+            $petugasUser = $regE?->user ?? $evE?->user ?? $w?->user;
+            $petugasName = $petugasUser?->name ?? 'Teknisi Engineering';
             $tglCatat    = $regE?->tanggal_catat?->format('d/m/Y') ?? $w?->tanggal_catat?->format('d/m/Y') ?? now()->format('d/m/Y');
         @endphp
 
@@ -535,17 +553,24 @@
             <!-- Tanda Tangan Bukti Validasi -->
             <div class="signature-section">
                 <div class="sign-box">
-                    <p>Petugas Pencatat (Teknisi),</p>
+                    <p class="sign-title">Petugas Pencatat (Teknisi),</p>
+                    <div class="sign-space">
+                        @if(!empty($petugasUser) && $petugasUser->hasSignature())
+                            <img src="{{ $petugasUser->signature_data_uri ?? $petugasUser->signature_url }}" alt="Tanda Tangan {{ $petugasName }}" class="sign-img">
+                        @endif
+                    </div>
                     <div class="sign-line">{{ $petugasName }}</div>
                     <div class="sign-sub">Tgl: {{ $tglCatat }}</div>
                 </div>
                 <div class="sign-box">
-                    <p>Supervisor Engineering,</p>
+                    <p class="sign-title">Supervisor Engineering,</p>
+                    <div class="sign-space"></div>
                     <div class="sign-line">( ........................................ )</div>
                     <div class="sign-sub">Building Management</div>
                 </div>
                 <div class="sign-box">
-                    <p>Perwakilan Tenant,</p>
+                    <p class="sign-title">Perwakilan Tenant,</p>
+                    <div class="sign-space"></div>
                     <div class="sign-line">( ........................................ )</div>
                     <div class="sign-sub">{{ $t->nama_tenant }}</div>
                 </div>

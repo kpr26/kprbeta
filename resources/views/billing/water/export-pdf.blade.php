@@ -188,6 +188,11 @@
         </tbody>
     </table>
 
+    @php
+        $proposedUser = \App\Models\User::where('name', 'like', '%Frida%')->orWhere('role', 'eng_admin')->first();
+        $approvedUser = \App\Models\User::where('name', 'like', '%Triyoto%')->orWhere('role', 'gm')->orWhere('role', 'chief')->first();
+    @endphp
+
     <!-- Tanda Tangan Resmi -->
     <table class="signatures">
         <tr>
@@ -195,12 +200,20 @@
             <td style="width: 50%;">Approved by,</td>
         </tr>
         <tr>
-            <td style="height: 50px;"></td>
-            <td style="height: 50px;"></td>
+            <td style="height: 50px; text-align: center; vertical-align: middle;">
+                @if($proposedUser && $proposedUser->hasSignature())
+                    <img src="{{ $proposedUser->signature_data_uri ?? $proposedUser->signature_url }}" alt="Tanda Tangan {{ $proposedUser->name }}" style="max-height: 46px; max-width: 140px; object-fit: contain; display: block; margin: 0 auto;">
+                @endif
+            </td>
+            <td style="height: 50px; text-align: center; vertical-align: middle;">
+                @if($approvedUser && $approvedUser->hasSignature())
+                    <img src="{{ $approvedUser->signature_data_uri ?? $approvedUser->signature_url }}" alt="Tanda Tangan {{ $approvedUser->name }}" style="max-height: 46px; max-width: 140px; object-fit: contain; display: block; margin: 0 auto;">
+                @endif
+            </td>
         </tr>
         <tr>
-            <td class="bold" style="text-decoration: underline;">Frida</td>
-            <td class="bold" style="text-decoration: underline;">Triyoto</td>
+            <td class="bold" style="text-decoration: underline;">{{ $proposedUser?->name ?? 'Frida' }}</td>
+            <td class="bold" style="text-decoration: underline;">{{ $approvedUser?->name ?? 'Triyoto' }}</td>
         </tr>
         <tr>
             <td style="color:#64748b;">Admin Engineering</td>

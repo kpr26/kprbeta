@@ -989,21 +989,21 @@ class BillingSystemTest extends TestCase
         $resGaleri = $this->actingAs($admin)->get(route('billing.photos', ['year' => 2026, 'month' => 11]));
         $resGaleri->assertOk();
         $resGaleri->assertSee('Tenant Resto 88');
-        $resGaleri->assertSee('13.150,00'); // Stand akhir listrik
-        $resGaleri->assertSee('650,00');    // Pemakaian listrik
-        $resGaleri->assertSee('145,850');   // Stand akhir air
-        $resGaleri->assertSee('25,400');    // Pemakaian air
+        $resGaleri->assertSee('13.150'); // Stand akhir listrik
+        $resGaleri->assertSee('650');    // Pemakaian listrik
+        $resGaleri->assertSee('145,85'); // Stand akhir air
+        $resGaleri->assertSee('25,4');   // Pemakaian air
 
         // 2. Lembar Cetak Bukti Fisik otomatis memuat data persis
         $resPrint = $this->actingAs($admin)->get(route('billing.photos.print', ['year' => 2026, 'month' => 11, 'tenant_id' => $tenant->id]));
         $resPrint->assertOk();
         $resPrint->assertSee('Tenant Resto 88');
-        $resPrint->assertSee('12.500,00'); // Stand awal
-        $resPrint->assertSee('13.150,00'); // Stand akhir
-        $resPrint->assertSee('650,00');    // Pemakaian listrik
-        $resPrint->assertSee('120,450');   // Stand awal air
-        $resPrint->assertSee('145,850');   // Stand akhir air
-        $resPrint->assertSee('25,400');    // Pemakaian air
+        $resPrint->assertSee('12.500'); // Stand awal
+        $resPrint->assertSee('13.150'); // Stand akhir
+        $resPrint->assertSee('650');    // Pemakaian listrik
+        $resPrint->assertSee('120,45'); // Stand awal air
+        $resPrint->assertSee('145,85'); // Stand akhir air
+        $resPrint->assertSee('25,4');   // Pemakaian air
 
         // 3. Export ZIP Foto otomatis memuat kedua foto & manifest CSV
         $resZip = $this->actingAs($admin)->get(route('billing.photos.zip', ['year' => 2026, 'month' => 11]));

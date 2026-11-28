@@ -7,6 +7,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Storage;
 
 class User extends Authenticatable
 {
@@ -37,6 +38,81 @@ class User extends Authenticatable
     public function getSignatureUrlAttribute(): ?string
     {
         return $this->tanda_tangan ? asset('storage/' . $this->tanda_tangan) : null;
+    }
+
+    /**
+     * Dapatkan path fisik file tanda tangan digital di server lokal.
+     */
+    public function getSignaturePathAttribute(): ?string
+    {
+        if (empty($this->tanda_tangan)) {
+            return null;
+        }
+
+        $clean = trim($this->tanda_tangan);
+        $clean = ltrim($clean, '/\\');
+
+        if (Storage::disk('public')->exists($clean)) {
+            return Storage::disk('public')->path($clean);
+        }
+
+        if (str_starts_with($clean, 'storage/')) {
+            $sub = substr($clean, 8);
+            if (Storage::disk('public')->exists($sub)) {
+                return Storage::disk('public')->path($sub);
+            }
+        }
+
+        $pub = public_path('storage/' . $clean);
+        if (file_exists($pub)) {
+            return $pub;
+        }
+
+        $appPub = storage_path('app/public/' . $clean);
+        if (file_exists($appPub)) {
+            return $appPub;
+        }
+
+        if (file_exists($clean)) {
+            return $clean;
+        }
+
+        return null;
+    }
+
+    /**
+     * Cek apakah user memiliki tanda tangan digital yang valid dan file fisiknya ada.
+     */
+    public function hasSignature(): bool
+    {
+        return !empty($this->signature_path);
+    }
+
+    /**
+     * Dapatkan representasi Base64 Data URI untuk embedding cepat & andal dalam print / PDF report.
+     */
+    public function getSignatureDataUriAttribute(): ?string
+    {
+        $path = $this->signature_path;
+        if (!$path || !file_exists($path)) {
+            return null;
+        }
+
+        $data = @file_get_contents($path);
+        if ($data === false || strlen($data) === 0) {
+            return null;
+        }
+
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $mime = match ($ext) {
+            'png'         => 'image/png',
+            'jpg', 'jpeg' => 'image/jpeg',
+            'webp'        => 'image/webp',
+            'svg'         => 'image/svg+xml',
+            default       => 'image/png',
+        };
+
+        return 'data:' . $mime . ';base64,' . base64_encode($data);
     }
 
     public function isSuperAdmin(): bool

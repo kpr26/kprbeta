@@ -221,8 +221,10 @@ class TenantMeterPdfService
         $signX = 15;
 
         // Kolom 1: Dibuat Oleh (Teknisi)
-        $petugas = $regE?->user?->name ?? $evE?->user?->name ?? $w?->user?->name ?? 'Teknisi Engineering';
-        $this->renderSignBox($pdf, $signX, $signY, $signColW, 'Dibuat Oleh (Pencatat),', $petugas, 'Teknisi Engineering');
+        $petugasUser   = $regE?->user ?? $evE?->user ?? $w?->user;
+        $petugas       = $petugasUser?->name ?? 'Teknisi Engineering';
+        $signaturePath = $petugasUser?->signature_path ?? ($petugasUser?->tanda_tangan ? $this->resolveImagePath($petugasUser->tanda_tangan) : null);
+        $this->renderSignBox($pdf, $signX, $signY, $signColW, 'Dibuat Oleh (Pencatat),', $petugas, 'Teknisi Engineering', $signaturePath);
 
         // Kolom 2: Diperiksa Oleh (Supervisor)
         $signX += $signColW;
@@ -374,17 +376,31 @@ class TenantMeterPdfService
     /**
      * Render kotak tanda tangan
      */
-    protected function renderSignBox(\FPDF $pdf, float $x, float $y, float $w, string $roleTitle, string $personName, string $jobTitle): void
-    {
+    protected function renderSignBox(
+        \FPDF $pdf,
+        float $x,
+        float $y,
+        float $w,
+        string $roleTitle,
+        string $personName,
+        string $jobTitle,
+        ?string $signaturePath = null
+    ): void {
         $pdf->SetFont('Arial', '', 7.5);
         $pdf->SetTextColor(100, 116, 139);
         $pdf->SetXY($x, $y);
         $pdf->Cell($w, 4, $roleTitle, 0, 1, 'C');
 
+        $lineY = $y + 22;
+
+        // Render digital signature jika ada dan file fisiknya valid
+        if ($signaturePath && file_exists($signaturePath)) {
+            $this->renderSignatureImage($pdf, $signaturePath, $x, $y + 4.5, $w, 16.5);
+        }
+
         // Garis tanda tangan
         $pdf->SetDrawColor(15, 23, 42);
         $pdf->SetLineWidth(0.3);
-        $lineY = $y + 22;
         $pdf->Line($x + 10, $lineY, $x + $w - 10, $lineY);
 
         $pdf->SetFont('Arial', 'B', 8);
@@ -396,6 +412,65 @@ class TenantMeterPdfService
         $pdf->SetTextColor(100, 116, 139);
         $pdf->SetX($x);
         $pdf->Cell($w, 3.5, $jobTitle, 0, 1, 'C');
+    }
+
+    /**
+     * Render gambar tanda tangan digital pada area box tanda tangan FPDF
+     */
+    protected function renderSignatureImage(\FPDF $pdf, string $path, float $boxX, float $boxY, float $boxW, float $boxH): void
+    {
+        try {
+            $imgInfo = @getimagesize($path);
+            if (!$imgInfo) {
+                return;
+            }
+
+            $type = $imgInfo[2];
+            $renderPath = $path;
+
+            // Jika format WebP, konversi ke file PNG temporary agar didukung FPDF
+            if ($type === IMAGETYPE_WEBP && function_exists('imagecreatefromwebp')) {
+                $tempDir = storage_path('app/temp/signatures');
+                if (!is_dir($tempDir)) {
+                    @mkdir($tempDir, 0755, true);
+                }
+                $tempPng = $tempDir . '/sig_' . md5($path . filemtime($path)) . '.png';
+                if (!file_exists($tempPng)) {
+                    $im = @imagecreatefromwebp($path);
+                    if ($im) {
+                        imagepng($im, $tempPng);
+                        imagedestroy($im);
+                    }
+                }
+                if (file_exists($tempPng)) {
+                    $renderPath = $tempPng;
+                    $imgInfo = @getimagesize($renderPath);
+                }
+            }
+
+            if (!in_array($imgInfo[2] ?? 0, [IMAGETYPE_JPEG, IMAGETYPE_PNG])) {
+                return;
+            }
+
+            $origW = $imgInfo[0];
+            $origH = $imgInfo[1];
+            if ($origW <= 0 || $origH <= 0) {
+                return;
+            }
+
+            $maxW = $boxW - 16; // margin kiri-kanan
+            $maxH = $boxH;
+            $scale = min($maxW / $origW, $maxH / $origH, 1.0);
+            $renderW = $origW * $scale;
+            $renderH = $origH * $scale;
+
+            $renderX = $boxX + ($boxW - $renderW) / 2;
+            $renderY = $boxY + ($boxH - $renderH) / 2;
+
+            $pdf->Image($renderPath, $renderX, $renderY, $renderW, $renderH);
+        } catch (\Throwable $e) {
+            // Abaikan error agar dokumen tetap dapat digenerate
+        }
     }
 
     /**

@@ -26,7 +26,8 @@
         .total-row { background-color: #fef08a; font-weight: bold; }
         .sign-area { margin-top: 25px; display: flex; justify-content: space-around; page-break-inside: avoid; }
         .sign-box { text-align: center; width: 180px; }
-        .sign-space { height: 45px; }
+        .sign-space { height: 45px; display: flex; align-items: center; justify-content: center; }
+        .sign-img { max-height: 42px; max-width: 140px; object-fit: contain; display: block; margin: 0 auto; }
         @media print {
             .no-print { display: none !important; }
         }
@@ -112,18 +113,31 @@
         </tfoot>
     </table>
 
+    @php
+        $proposedUser = \App\Models\User::where('name', 'like', '%Frida%')->orWhere('role', 'eng_admin')->first();
+        $approvedUser = \App\Models\User::where('name', 'like', '%Triyoto%')->orWhere('role', 'gm')->orWhere('role', 'chief')->first();
+    @endphp
+
     <!-- Tanda Tangan -->
     <div class="sign-area">
         <div class="sign-box">
             <div>Proposed by,</div>
-            <div class="sign-space"></div>
-            <div><strong>Frida</strong></div>
+            <div class="sign-space">
+                @if($proposedUser && $proposedUser->hasSignature())
+                    <img src="{{ $proposedUser->signature_data_uri ?? $proposedUser->signature_url }}" alt="Tanda Tangan {{ $proposedUser->name }}" class="sign-img">
+                @endif
+            </div>
+            <div><strong>{{ $proposedUser?->name ?? 'Frida' }}</strong></div>
             <div style="font-size:7.5px; color:#64748b;">Admin Engineering</div>
         </div>
         <div class="sign-box">
             <div>Approved by,</div>
-            <div class="sign-space"></div>
-            <div><strong>Triyoto</strong></div>
+            <div class="sign-space">
+                @if($approvedUser && $approvedUser->hasSignature())
+                    <img src="{{ $approvedUser->signature_data_uri ?? $approvedUser->signature_url }}" alt="Tanda Tangan {{ $approvedUser->name }}" class="sign-img">
+                @endif
+            </div>
+            <div><strong>{{ $approvedUser?->name ?? 'Triyoto' }}</strong></div>
             <div style="font-size:7.5px; color:#64748b;">Chief Engineering</div>
         </div>
     </div>

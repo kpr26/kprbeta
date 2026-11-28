@@ -88,8 +88,10 @@
     .chart-container { border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; background: #ffffff; margin-bottom: 12px; page-break-inside: avoid; }
 
     .sign { display: flex; justify-content: space-between; margin-top: 24px; text-align: center; font-size: 8pt; page-break-inside: avoid; }
-    .sign div { width: 180px; }
-    .sign .line { margin-top: 50px; border-top: 1px solid #000; padding-top: 4px; }
+    .sign .sign-box-item { width: 180px; }
+    .sign .sign-space { height: 46px; display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+    .sign .sign-img { max-height: 42px; max-width: 130px; object-fit: contain; display: block; margin: 0 auto; }
+    .sign .line { border-top: 1px solid #000; padding-top: 4px; }
 
     @media print { 
         .bar { display: none; } 
@@ -289,19 +291,40 @@
         </tbody>
     </table>
 
+    @php
+        $lastTeknisiUser = $rows->last()?->user;
+        $spvUser = \App\Models\User::where('role', 'eng_spv')->orWhere('role', 'supervisor')->first();
+        $bmUser  = \App\Models\User::where('role', 'gm')->orWhere('role', 'building_manager')->first();
+    @endphp
+
     {{-- Tanda Tangan --}}
     <div class="sign">
-        <div>
-            Dibuat Oleh:<br><b>Teknisi Lapangan</b>
-            <div class="line">Nama &amp; Tanda Tangan</div>
+        <div class="sign-box-item">
+            <div>Dibuat Oleh:<br><b>Teknisi Lapangan</b></div>
+            <div class="sign-space">
+                @if($lastTeknisiUser && $lastTeknisiUser->hasSignature())
+                    <img src="{{ $lastTeknisiUser->signature_data_uri ?? $lastTeknisiUser->signature_url }}" alt="Tanda Tangan {{ $lastTeknisiUser->name }}" class="sign-img">
+                @endif
+            </div>
+            <div class="line"><b>{{ $lastTeknisiUser?->name ?? 'Teknisi Lapangan' }}</b></div>
         </div>
-        <div>
-            Diperiksa Oleh:<br><b>Engineering Supervisor</b>
-            <div class="line">Nama &amp; Tanda Tangan</div>
+        <div class="sign-box-item">
+            <div>Diperiksa Oleh:<br><b>Engineering Supervisor</b></div>
+            <div class="sign-space">
+                @if($spvUser && $spvUser->hasSignature())
+                    <img src="{{ $spvUser->signature_data_uri ?? $spvUser->signature_url }}" alt="Tanda Tangan {{ $spvUser->name }}" class="sign-img">
+                @endif
+            </div>
+            <div class="line"><b>{{ $spvUser?->name ?? 'Engineering Supervisor' }}</b></div>
         </div>
-        <div>
-            Diketahui Oleh:<br><b>Building Manager</b>
-            <div class="line">Nama &amp; Tanda Tangan</div>
+        <div class="sign-box-item">
+            <div>Diketahui Oleh:<br><b>Building Manager</b></div>
+            <div class="sign-space">
+                @if($bmUser && $bmUser->hasSignature())
+                    <img src="{{ $bmUser->signature_data_uri ?? $bmUser->signature_url }}" alt="Tanda Tangan {{ $bmUser->name }}" class="sign-img">
+                @endif
+            </div>
+            <div class="line"><b>{{ $bmUser?->name ?? 'Building Manager' }}</b></div>
         </div>
     </div>
 </div>
