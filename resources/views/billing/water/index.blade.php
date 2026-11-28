@@ -77,15 +77,7 @@
             </div>
         </div>
 
-        <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:var(--radius-md); padding:16px;">
-            <span style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Rata-rata Konsumsi / Tenant</span>
-            <div style="font-size:1.6rem; font-weight:800; color:var(--accent-light); font-family:monospace; margin-top:4px;">
-                {{ $n($stats['avg_water']) }} <span style="font-size:0.9rem; font-weight:normal; color:var(--text-secondary);">m³</span>
-            </div>
-            <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:4px;">
-                Dari {{ $stats['total_recorded'] }} tenant yang telah tercatat
-            </div>
-        </div>
+        @include('billing.partials.anomaly-kpi-card')
 
         <div style="background:var(--bg-card); border:1px solid {{ $stats['total_terkendala'] > 0 ? 'rgba(245,158,11,0.4)' : 'var(--border-color)' }}; border-radius:var(--radius-md); padding:16px;">
             <span style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Meter Terkendala / Stand Khusus</span>
@@ -271,6 +263,8 @@
     {{-- Navigasi Paginasi Halaman Bawah --}}
     <div class="kpr-pagination-bottom" id="billing-water-pagination-bottom"></div>
 </div>
+
+@include('billing.partials.anomaly-modal', ['type' => 'water'])
 @endsection
 
 @push('scripts')

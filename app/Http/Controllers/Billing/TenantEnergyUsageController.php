@@ -113,6 +113,8 @@ class TenantEnergyUsageController extends Controller
             'progress_pct'   => $progressPct,
         ];
 
+        $anomalySummary = \App\Helpers\BillingHelper::buildEnergyAnomalySummary($year, $month, $allTenants, $readings);
+
         $allLantai = Tenant::select('lantai')->distinct()->whereNotNull('lantai')->orderByRaw('CAST(lantai AS UNSIGNED), lantai')->pluck('lantai');
         $setting   = BillingPeriodSetting::current();
 
@@ -131,6 +133,7 @@ class TenantEnergyUsageController extends Controller
             'status',
             'search',
             'stats',
+            'anomalySummary',
             'allLantai',
             'setting'
         ));
