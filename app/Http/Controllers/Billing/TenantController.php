@@ -147,9 +147,17 @@ class TenantController extends Controller
         $firstTenant = $orderedTenants->first();
         $lastTenant  = $orderedTenants->last();
 
+        $totalEnergyMonths = (int) ($tenant->energyReadings()
+            ->selectRaw('COUNT(DISTINCT CONCAT(periode_tahun, "-", periode_bulan)) as total')
+            ->value('total') ?? 0);
+
+        $totalWaterMonths = (int) ($tenant->waterReadings()
+            ->selectRaw('COUNT(DISTINCT CONCAT(periode_tahun, "-", periode_bulan)) as total')
+            ->value('total') ?? 0);
+
         $energyReadings = $tenant->energyReadings()
             ->with(['user'])
-            ->take(24)
+            ->take(48)
             ->get();
 
         $waterReadings = $tenant->waterReadings()
@@ -157,10 +165,90 @@ class TenantController extends Controller
             ->take(24)
             ->get();
 
+        $showEvColumns = (bool) ($tenant->has_ev_charger || $energyReadings->where('meter_type', 'ev')->isNotEmpty());
+
+        // Kelompokkan riwayat listrik berdasarkan periode (YYYY-MM) sehingga Reguler & EV berdampingan per bulan
+        $groupedEnergy = $energyReadings
+            ->groupBy(fn ($r) => sprintf('%04d-%02d', $r->periode_tahun, $r->periode_bulan))
+            ->sortKeysDesc()
+            ->take(24)
+            ->values();
+
+        $energyMonthlyRows = [];
+        $groupedCount = $groupedEnergy->count();
+        foreach ($groupedEnergy as $idx => $group) {
+            $reg = $group->first(fn ($r) => ($r->meter_type ?? 'regular') !== 'ev');
+            $ev  = $group->first(fn ($r) => ($r->meter_type ?? 'regular') === 'ev');
+            $sample = $reg ?? $ev;
+
+            $prevGroup = $idx + 1 < $groupedCount ? $groupedEnergy->get($idx + 1) : null;
+            $prevReg = $prevGroup ? $prevGroup->first(fn ($r) => ($r->meter_type ?? 'regular') !== 'ev') : null;
+            $prevEv  = $prevGroup ? $prevGroup->first(fn ($r) => ($r->meter_type ?? 'regular') === 'ev') : null;
+
+            $regUse = $reg ? (float) $reg->pemakaian : null;
+            $evUse  = $ev ? (float) $ev->pemakaian : null;
+            $totUse = ($regUse !== null || $evUse !== null) ? round(($regUse ?? 0) + ($evUse ?? 0), 4) : null;
+
+            $prevRegUse = $prevReg ? (float) $prevReg->pemakaian : null;
+            $prevEvUse  = $prevEv ? (float) $prevEv->pemakaian : null;
+            $prevTotUse = ($prevRegUse !== null || $prevEvUse !== null) ? round(($prevRegUse ?? 0) + ($prevEvUse ?? 0), 4) : null;
+
+            $regDiff = ($regUse !== null && $prevRegUse !== null) ? round($regUse - $prevRegUse, 4) : null;
+            $regPct  = ($regDiff !== null && $prevRegUse > 0) ? round(($regDiff / $prevRegUse) * 100, 1) : null;
+
+            $evDiff = ($evUse !== null && $prevEvUse !== null) ? round($evUse - $prevEvUse, 4) : null;
+            $evPct  = ($evDiff !== null && $prevEvUse > 0) ? round(($evDiff / $prevEvUse) * 100, 1) : null;
+
+            $totDiff = ($totUse !== null && $prevTotUse !== null) ? round($totUse - $prevTotUse, 4) : null;
+            $totPct  = ($totDiff !== null && $prevTotUse > 0) ? round(($totDiff / $prevTotUse) * 100, 1) : null;
+
+            $energyMonthlyRows[] = (object) [
+                'periode_label' => $sample->periode_label,
+                'periode_short' => mb_substr($sample->nama_bulan, 0, 3) . ' ' . $sample->periode_tahun,
+                'periode_tahun' => $sample->periode_tahun,
+                'periode_bulan' => $sample->periode_bulan,
+                'regular'       => $reg,
+                'ev'            => $ev,
+                'reg_diff'      => $regDiff,
+                'reg_pct'       => $regPct,
+                'ev_diff'       => $evDiff,
+                'ev_pct'        => $evPct,
+                'total_kwh'     => $totUse,
+                'total_diff'    => $totDiff,
+                'total_pct'     => $totPct,
+                'tanggal_catat' => $reg?->tanggal_catat ?? $ev?->tanggal_catat,
+                'petugas'       => $reg?->user?->name ?? $ev?->user?->name ?? '—',
+            ];
+        }
+
+        // Hitung trend bulanan untuk Air
+        $waterMonthlyRows = [];
+        $waterCount = $waterReadings->count();
+        foreach ($waterReadings as $idx => $wr) {
+            $prevWr = $idx + 1 < $waterCount ? $waterReadings->get($idx + 1) : null;
+            $wUse = (float) $wr->pemakaian;
+            $prevWUse = $prevWr ? (float) $prevWr->pemakaian : null;
+            $wDiff = $prevWUse !== null ? round($wUse - $prevWUse, 4) : null;
+            $wPct  = ($wDiff !== null && $prevWUse > 0) ? round(($wDiff / $prevWUse) * 100, 1) : null;
+
+            $waterMonthlyRows[] = (object) [
+                'reading'       => $wr,
+                'periode_label' => $wr->periode_label,
+                'periode_short' => mb_substr($wr->nama_bulan, 0, 3) . ' ' . $wr->periode_tahun,
+                'diff'          => $wDiff,
+                'pct'           => $wPct,
+            ];
+        }
+
         return view('billing.tenants.show', compact(
             'tenant',
             'energyReadings',
             'waterReadings',
+            'totalEnergyMonths',
+            'totalWaterMonths',
+            'showEvColumns',
+            'energyMonthlyRows',
+            'waterMonthlyRows',
             'orderedTenants',
             'totalTenants',
             'currentNumber',
