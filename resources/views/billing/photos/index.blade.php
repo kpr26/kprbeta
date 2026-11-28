@@ -383,15 +383,47 @@
                 <div id="gdriveSaveAlert" style="display:none; margin-top:10px; padding:10px; border-radius:6px; font-size:0.78rem;"></div>
             </div>
 
-            <!-- Kartu Backup Otomatis (Anti-Timeout Progressive Sync) -->
+            <!-- Opsi 1 (Rekomendasi Utama - Bebas Pusing Tanpa Setup): Unduh Paket Siap Upload ke Google Drive -->
+            <div style="background:rgba(16,185,129,0.06); border:2px solid #10b981; border-radius:10px; padding:18px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                    <div>
+                        <div style="font-size:0.75rem; font-weight:800; color:#10b981; text-transform:uppercase; letter-spacing:0.5px;">
+                            🟢 CARA PALING MUDAH (Langsung Berhasil 100% Tanpa Perlu Setup Apapun)
+                        </div>
+                        <div style="font-size:1.05rem; font-weight:800; color:var(--text-primary, #f8fafc); margin-top:2px;">
+                            Unduh Arsip Folder Periode {{ $namaBulan }} {{ $year }}
+                        </div>
+                        <div style="font-size:0.78rem; color:var(--text-secondary, #cbd5e1); margin-top:4px; line-height:1.45;">
+                            Sistem telah menyusun 1 folder bulan dengan <strong>261 subfolder unit</strong>, lengkap dengan <strong>lembar bukti PDF resmi</strong> dan <strong>foto fisik meteran</strong>.
+                        </div>
+                    </div>
+                    <a href="{{ route('billing.photos.gdrive-zip', ['year' => $year, 'month' => $month, 'lantai' => $lantai]) }}" class="btn btn-primary" style="background:linear-gradient(135deg, #10b981, #059669); border:none; font-weight:800; padding:10px 20px; font-size:0.92rem; box-shadow:0 3px 12px rgba(16,185,129,0.4); text-decoration:none; display:inline-flex; align-items:center; gap:8px;">
+                        ⬇️ Unduh Folder Periode (.zip)
+                    </a>
+                </div>
+
+                <div style="margin-top:14px; padding-top:12px; border-top:1px dashed rgba(16,185,129,0.25); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; font-size:0.78rem;">
+                    <div style="color:#94a3b8;">
+                        💡 <strong>Langkah Simpel:</strong> Setelah unduh, ekstrak zip lalu <strong>Tarik (Drag-and-Drop)</strong> folder tersebut ke tab Google Drive di atas. Google Drive akan otomatis mengunggah seluruh unit beserta PDF-nya.
+                    </div>
+                    <a href="https://drive.google.com/drive/folders/1_T4ZVqeet6BXal7w_5dNBKfwwgPF6MeS?usp=drive_link" target="_blank" style="color:#6ee7b7; font-weight:700; text-decoration:underline;">
+                        Buka Tab Google Drive &rarr;
+                    </a>
+                </div>
+            </div>
+
+            <!-- Opsi 2: Upload Otomatis Langsung dari Server ke Google Drive API -->
             <div id="gdriveSyncCard" style="background:var(--bg-main, #0f172a); border:1px solid var(--border-color, #334155); border-radius:8px; padding:18px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
                     <div>
-                        <div style="font-size:0.95rem; font-weight:800; color:var(--text-primary, #f8fafc); display:flex; align-items:center; gap:7px;">
-                            <span>🚀</span> Backup Otomatis ke Google Drive
+                        <div style="font-size:0.75rem; font-weight:800; color:#38bdf8; text-transform:uppercase; letter-spacing:0.5px;">
+                            ⚙️ CARA OTOMATIS DARI SERVER (Via Google Drive API)
+                        </div>
+                        <div style="font-size:0.95rem; font-weight:800; color:var(--text-primary, #f8fafc); margin-top:2px; display:flex; align-items:center; gap:7px;">
+                            <span>🚀</span> Backup Otomatis dari Server
                         </div>
                         <div style="font-size:0.78rem; color:var(--text-muted, #94a3b8); margin-top:3px;">
-                            Membuat folder <strong>Periode {{ $namaBulan }} {{ $year }}</strong>, menyusun subfolder per unit, serta mengunggah PDF bukti meteran dan foto fisik.
+                            Memerlukan kunci Service Account Google Cloud untuk otorisasi akses folder Google Drive target.
                         </div>
                     </div>
                     <button type="button" id="btnStartAutoSync" onclick="startAutomaticDriveSync()" class="btn btn-primary" style="background:linear-gradient(135deg, #2563eb, #1d4ed8); font-weight:700; padding:9px 18px; border:none; box-shadow:0 2px 10px rgba(37,99,235,0.35); cursor:pointer;">
@@ -417,21 +449,6 @@
 
                 <!-- Hasil Akhir Sukses / Error Box -->
                 <div id="gdriveResultBox" style="display:none; margin-top:14px; padding:14px; border-radius:8px; font-size:0.82rem;"></div>
-            </div>
-
-            <!-- Opsi Alternatif: Unduh Paket ZIP Siap Upload -->
-            <div style="background:rgba(255,255,255,0.02); border:1px solid var(--border-color, #334155); border-radius:8px; padding:14px 18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-                <div>
-                    <div style="font-size:0.88rem; font-weight:700; color:var(--text-primary, #f8fafc);">
-                        📦 Unduh Paket ZIP Arsip Google Drive (Alternatif Cepat)
-                    </div>
-                    <div style="font-size:0.75rem; color:var(--text-muted, #94a3b8); margin-top:2px;">
-                        Unduh 1 file ZIP yang di dalamnya sudah tersusun 1 folder bulan dengan subfolder per unit dan file PDF.
-                    </div>
-                </div>
-                <a href="{{ route('billing.photos.gdrive-zip', ['year' => $year, 'month' => $month, 'lantai' => $lantai]) }}" class="btn btn-sm btn-outline" style="font-weight:700; padding:6px 14px; text-decoration:none;">
-                    ⬇️ Unduh File ZIP (.zip)
-                </a>
             </div>
 
             <!-- Petunjuk Langkah Pembuatan Service Account Google Cloud -->
