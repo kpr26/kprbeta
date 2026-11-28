@@ -1253,7 +1253,7 @@
                             <span>🏢</span> Opsi 2 (Untuk Google Workspace): Gunakan Drive Bersama (Shared Drive)
                         </div>
                         <div style="font-size:0.77rem; color:#cbd5e1; margin-top:4px; line-height:1.5;">
-                            Jika Anda menggunakan Google Workspace: buat <strong>Drive Bersama (Shared Drive)</strong> di Google Drive, pindahkan folder target ke dalamnya, lalu tambahkan email <code>\${gdriveServiceEmail || 'Service Account'}</code> sebagai <strong>Pengelola Konten (Content Manager)</strong>. Backup otomatis Service Account akan langsung jalan tanpa batasan kuota.
+                            Jika Anda menggunakan Google Workspace: buat <strong>Drive Bersama (Shared Drive)</strong> di Google Drive, pindahkan folder target ke dalamnya, lalu tambahkan email <code>` + (gdriveServiceEmail || 'kprbeta-drive-backup@kprbeta.iam.gserviceaccount.com') + `</code> sebagai <strong>Pengelola Konten (Content Manager)</strong>. Backup otomatis Service Account akan langsung jalan tanpa batasan kuota.
                         </div>
                     </div>
 
