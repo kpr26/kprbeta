@@ -58,8 +58,7 @@ class TenantController extends Controller
             $perPage = 10;
         }
 
-        $tenants = $query->orderBy('lantai')
-                         ->orderBy('nomor_unit')
+        $tenants = $query->orderByRaw('CAST(lantai AS UNSIGNED), lantai, nomor_unit')
                          ->orderBy('nama_tenant')
                          ->paginate($perPage)
                          ->withQueryString();
@@ -67,7 +66,7 @@ class TenantController extends Controller
         $allLantai = Tenant::select('lantai')
             ->distinct()
             ->whereNotNull('lantai')
-            ->orderBy('lantai')
+            ->orderByRaw('CAST(lantai AS UNSIGNED), lantai')
             ->pluck('lantai');
 
         $stats = [
@@ -129,23 +128,47 @@ class TenantController extends Controller
     }
 
     /**
-     * Detail tenant & riwayat konsumsi listrik dan air
+     * Detail tenant & riwayat konsumsi listrik dan air (dengan navigasi unit berurutan dan opsi paginasi)
      */
     public function show(Tenant $tenant)
     {
         $this->authorizeTenantManager();
 
+        // Ambil seluruh tenant terurut dari nomor terkecil terlebih dahulu (Lantai & Unit)
+        $orderedTenants = Tenant::orderByRaw('CAST(lantai AS UNSIGNED), lantai, nomor_unit')
+            ->get(['id', 'nama_tenant', 'lantai', 'nomor_unit', 'kode_tenant']);
+
+        $totalTenants  = $orderedTenants->count();
+        $currentIndex  = $orderedTenants->search(fn ($t) => $t->id === $tenant->id);
+        $currentNumber = ($currentIndex !== false) ? $currentIndex + 1 : 1;
+
+        $prevTenant  = ($currentIndex !== false && $currentIndex > 0) ? $orderedTenants->get($currentIndex - 1) : null;
+        $nextTenant  = ($currentIndex !== false && $currentIndex < $totalTenants - 1) ? $orderedTenants->get($currentIndex + 1) : null;
+        $firstTenant = $orderedTenants->first();
+        $lastTenant  = $orderedTenants->last();
+
         $energyReadings = $tenant->energyReadings()
             ->with(['user'])
-            ->take(12)
+            ->take(24)
             ->get();
 
         $waterReadings = $tenant->waterReadings()
             ->with(['user'])
-            ->take(12)
+            ->take(24)
             ->get();
 
-        return view('billing.tenants.show', compact('tenant', 'energyReadings', 'waterReadings'));
+        return view('billing.tenants.show', compact(
+            'tenant',
+            'energyReadings',
+            'waterReadings',
+            'orderedTenants',
+            'totalTenants',
+            'currentNumber',
+            'prevTenant',
+            'nextTenant',
+            'firstTenant',
+            'lastTenant'
+        ));
     }
 
     /**

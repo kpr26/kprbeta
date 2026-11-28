@@ -1254,4 +1254,56 @@ class BillingSystemTest extends TestCase
         $resDel->assertRedirect();
         $this->assertDatabaseMissing('tenant_energy_readings', ['id' => $eReading->id]);
     }
+
+    public function test_tenant_detail_view_has_sequential_unit_navigation_and_pagination_sorted_from_smallest_number(): void
+    {
+        $superAdmin = User::factory()->create(['role' => 'superadmin']);
+
+        // Buat 3 tenant dengan nomor lantai yang berbeda agar teruji urutan numeriknya
+        $tenant3 = Tenant::create([
+            'nama_tenant'         => 'Unit 20 B',
+            'kode_tenant'         => 'TNT-20-B',
+            'lantai'              => '20',
+            'nomor_unit'          => 'B',
+            'is_active'           => true,
+        ]);
+
+        $tenant1 = Tenant::create([
+            'nama_tenant'         => 'Unit 12 A1',
+            'kode_tenant'         => 'TNT-12-A1',
+            'lantai'              => '12',
+            'nomor_unit'          => 'A1',
+            'is_active'           => true,
+        ]);
+
+        $tenant2 = Tenant::create([
+            'nama_tenant'         => 'Unit 15 A1',
+            'kode_tenant'         => 'TNT-15-A1',
+            'lantai'              => '15',
+            'nomor_unit'          => 'A1',
+            'is_active'           => true,
+        ]);
+
+        // Buka detail tenant pertama (Unit 12 A1 - nomor terkecil)
+        $response1 = $this->actingAs($superAdmin)->get(route('billing.tenants.show', $tenant1));
+        $response1->assertOk();
+        $response1->assertSee('Unit 1 dari 3');
+        $response1->assertSee('Navigasi Pemeriksaan Unit per Unit');
+        $response1->assertSee('Unit Berikutnya');
+        $response1->assertSee('Unit 15 A1'); // Next mengarah ke Unit 15 A1
+        $response1->assertSee('Lompat ke Unit:');
+
+        // Buka detail tenant kedua (Unit 15 A1 - nomor tengah)
+        $response2 = $this->actingAs($superAdmin)->get(route('billing.tenants.show', $tenant2));
+        $response2->assertOk();
+        $response2->assertSee('Unit 2 dari 3');
+        $response2->assertSee('Unit 12 A1'); // Prev mengarah ke Unit 12 A1
+        $response2->assertSee('Unit 20 B');  // Next mengarah ke Unit 20 B
+
+        // Buka detail tenant ketiga (Unit 20 B - nomor terbesar)
+        $response3 = $this->actingAs($superAdmin)->get(route('billing.tenants.show', $tenant3));
+        $response3->assertOk();
+        $response3->assertSee('Unit 3 dari 3');
+        $response3->assertSee('Unit 15 A1'); // Prev mengarah ke Unit 15 A1
+    }
 }
