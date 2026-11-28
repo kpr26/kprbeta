@@ -84,9 +84,14 @@
                     <label style="font-size:0.8rem; font-weight:600; color:var(--text-muted); display:block; margin-bottom:6px;">
                         Stand Awal (Bulan Lalu):
                     </label>
-                    <input type="text" readonly class="form-control" style="background:var(--bg-main); font-weight:700; font-family:monospace; font-size:1.1rem; color:var(--text-secondary); cursor:not-allowed;" value="{{ number_format($prevStand, 3, ',', '.') }}">
-                    <input type="hidden" name="stand_awal" id="standAwal" value="{{ $prevStand }}">
-                    <small style="color:var(--text-muted); font-size:0.72rem;">*Diambil otomatis dari akhir bulan lalu</small>
+                    @if(auth()->user()->isSuperAdmin())
+                        <input type="number" step="0.001" inputmode="decimal" name="stand_awal" id="standAwal" class="form-control" style="font-size:1.15rem; font-weight:800; font-family:monospace; border-color:#cbd5e1; padding:8px 12px;" value="{{ old('stand_awal', $existingReading ? (float)$existingReading->stand_awal : (float)$prevStand) }}" required oninput="calcLiveUsageWater()">
+                        <small style="color:var(--text-muted); font-size:0.72rem;">*Super Admin dapat menyesuaikan angka stand awal jika diperlukan</small>
+                    @else
+                        <input type="text" readonly class="form-control" style="background:var(--bg-main); font-weight:700; font-family:monospace; font-size:1.1rem; color:var(--text-secondary); cursor:not-allowed;" value="{{ number_format($existingReading ? $existingReading->stand_awal : $prevStand, 3, ',', '.') }}">
+                        <input type="hidden" name="stand_awal" id="standAwal" value="{{ $existingReading ? $existingReading->stand_awal : $prevStand }}">
+                        <small style="color:var(--text-muted); font-size:0.72rem;">*Diambil otomatis dari akhir bulan lalu</small>
+                    @endif
                 </div>
                 <div>
                     <label style="font-size:0.8rem; font-weight:700; color:#38bdf8; display:block; margin-bottom:6px;">
@@ -112,7 +117,7 @@
                         <label style="font-size:0.78rem; font-weight:600; color:var(--text-secondary); display:block; margin-bottom:4px;">
                             Pemakaian Manual (m³):
                         </label>
-                        <input type="number" step="0.001" name="pemakaian" id="manualPemakaian" class="form-control" style="font-family:monospace; font-weight:700;" placeholder="Opsional jika rollover" value="{{ old('pemakaian', $existingReading?->pemakaian) }}">
+                        <input type="number" step="0.001" name="pemakaian" id="manualPemakaian" class="form-control" style="font-family:monospace; font-weight:700;" placeholder="Otomatis mengikuti kalkulasi stand" value="{{ old('pemakaian', ($existingReading && $existingReading->is_special_case) ? $existingReading->pemakaian : '') }}" {{ old('is_special_case', $existingReading?->is_special_case) ? '' : 'disabled' }}>
                     </div>
                     <div>
                         <label style="font-size:0.78rem; font-weight:600; color:var(--text-secondary); display:block; margin-bottom:4px;">
@@ -193,27 +198,31 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function calcLiveUsageWater() {
+    const awalInput = document.getElementById('standAwal');
     const inputVal = document.getElementById('standAkhir').value;
     const box = document.getElementById('liveCalcBox');
     const specialBox = document.getElementById('specialCaseBox');
     const isSpecialInput = document.getElementById('isSpecialCaseInput');
+    const manualPemakaian = document.getElementById('manualPemakaian');
     const btnSubmit = document.getElementById('btnSubmitWater');
     const btnSubmitNext = document.getElementById('btnSubmitWaterNext');
 
     if (inputVal === '') {
         box.style.display = 'none';
         if (specialBox) specialBox.style.display = 'none';
+        if (manualPemakaian) manualPemakaian.disabled = true;
         btnSubmit.disabled = false;
         btnSubmitNext.disabled = false;
         return;
     }
 
+    const awal = awalInput ? (parseFloat(awalInput.value) || 0) : standAwalWaterVal;
     const akhir = parseFloat(inputVal) || 0;
-    const usage = (akhir - standAwalWaterVal) * faktorWater;
+    const usage = Math.max(0, (akhir - awal) * faktorWater);
 
     box.style.display = 'block';
 
-    if (akhir < standAwalWaterVal) {
+    if (akhir < awal) {
         if (!isSuperAdmin) {
             // ROLE TEKNISI: BLOKIR SUBMIT & TAMPILKAN PERINGATAN KERAS
             box.style.background = 'rgba(239,68,68,0.18)';
@@ -223,7 +232,7 @@ function calcLiveUsageWater() {
                 <div style="display:flex; align-items:flex-start; gap:10px;">
                     <span style="font-size:1.3rem;">⛔</span>
                     <div>
-                        <strong style="display:block; margin-bottom:4px;">Akses Ditolak: Stand Akhir (${akhir}) Lebih Kecil dari Stand Awal (${standAwalWaterVal})</strong>
+                        <strong style="display:block; margin-bottom:4px;">Akses Ditolak: Stand Akhir (${akhir}) Lebih Kecil dari Stand Awal (${awal})</strong>
                         <span>Kondisi stand mundur, meter rollover, atau meter rusak/diganti baru <strong>hanya dapat diinput oleh Super Admin</strong>. Harap segera laporkan temuan meter ini ke Super Admin!</span>
                     </div>
                 </div>
@@ -233,6 +242,7 @@ function calcLiveUsageWater() {
             btnSubmit.style.opacity = '0.4';
             btnSubmitNext.style.opacity = '0.4';
             if (specialBox) specialBox.style.display = 'none';
+            if (manualPemakaian) manualPemakaian.disabled = true;
         } else {
             // ROLE SUPER ADMIN: IZINKAN DENGAN KETERANGAN KENDALA
             box.style.background = 'rgba(245,158,11,0.15)';
@@ -243,7 +253,7 @@ function calcLiveUsageWater() {
                     <span style="font-size:1.3rem;">⚠️</span>
                     <div>
                         <strong style="display:block; margin-bottom:4px;">Mode Stand Khusus (Super Admin)</strong>
-                        <span>Stand akhir (${akhir}) lebih kecil dari stand awal (${standAwalWaterVal}). Silakan lengkapi Pemakaian Manual &amp; Keterangan Kendala di bawah.</span>
+                        <span>Stand akhir (${akhir}) lebih kecil dari stand awal (${awal}). Silakan lengkapi Pemakaian Manual &amp; Keterangan Kendala di bawah.</span>
                     </div>
                 </div>
             `;
@@ -254,6 +264,7 @@ function calcLiveUsageWater() {
             if (specialBox) {
                 specialBox.style.display = 'block';
                 isSpecialInput.value = '1';
+                if (manualPemakaian) manualPemakaian.disabled = false;
             }
         }
     } else {
@@ -262,17 +273,22 @@ function calcLiveUsageWater() {
         box.style.color = '#38bdf8';
         box.innerHTML = `
             <div style="display:flex; justify-content:space-between; align-items:center;">
-                <span>Estimasi Pemakaian Air:</span>
-                <strong style="font-size:1.15rem; font-family:monospace;">+${usage.toLocaleString('id-ID', { minimumFractionDigits: 3 })} m³</strong>
+                <span>Kalkulasi Pemakaian Air:</span>
+                <strong style="font-size:1.15rem; font-family:monospace;">+${usage.toLocaleString('id-ID', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} m³</strong>
             </div>
         `;
         btnSubmit.disabled = false;
         btnSubmitNext.disabled = false;
         btnSubmit.style.opacity = '1';
         btnSubmitNext.style.opacity = '1';
-        if (specialBox && !document.getElementById('keteranganKendala').value) {
+        const ketKendala = document.getElementById('keteranganKendala');
+        if (specialBox && (!ketKendala || !ketKendala.value)) {
             specialBox.style.display = 'none';
             isSpecialInput.value = '0';
+            if (manualPemakaian) {
+                manualPemakaian.disabled = true;
+                manualPemakaian.value = '';
+            }
         }
     }
 }

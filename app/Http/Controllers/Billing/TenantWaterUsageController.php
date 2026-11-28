@@ -172,7 +172,10 @@ class TenantWaterUsageController extends Controller
         $tenant = Tenant::findOrFail($validated['tenant_id']);
         $standAwal = (float) $validated['stand_awal'];
         $standAkhir = (float) $validated['stand_akhir'];
-        $isSpecial = $request->boolean('is_special_case') || ($standAkhir < $standAwal) || !empty($validated['keterangan']);
+        $isSpecialCaseInput = $request->boolean('is_special_case');
+        $isStandMundur = ($standAkhir < $standAwal);
+        $keteranganText = $validated['keterangan'] ?? $validated['catatan'] ?? null;
+        $isSpecial = $isSpecialCaseInput || $isStandMundur || !empty($validated['keterangan']);
 
         // KASUS KHUSUS: STAND MUNDUR / ERROR METER
         // Hanya boleh diinput oleh role SUPER ADMIN
@@ -184,13 +187,18 @@ class TenantWaterUsageController extends Controller
 
         $faktor = (float) ($tenant->faktor_kali_air ?: 1.0);
 
-        if ($request->filled('pemakaian') && $isSuperAdmin) {
+        // Hanya gunakan pemakaian manual override jika is_special_case aktif ATAU stand mundur
+        if (($isSpecialCaseInput || $isStandMundur) && $request->filled('pemakaian') && $isSuperAdmin) {
             // Super Admin dapat menentukan pemakaian khusus secara manual (misal meter rollover atau penggantian meter)
             $pemakaian = (float) $request->input('pemakaian');
+            if ($pemakaian < 0) {
+                $pemakaian = 0.0;
+            }
         } else {
+            // Selalu hitung otomatis mengikuti data input manual: (Stand Akhir - Stand Awal) * Faktor Kali
             $pemakaian = ($standAkhir - $standAwal) * $faktor;
             if ($pemakaian < 0) {
-                $pemakaian = 0;
+                $pemakaian = 0.0;
             }
         }
 
@@ -385,6 +393,9 @@ class TenantWaterUsageController extends Controller
                     $terkendalaCount++;
                 }
 
+                $faktorAir = (float) ($tenant->faktor_kali_air ?: 1.0);
+                $finalPemakaian = ($akhir >= $awal) ? round(($akhir - $awal) * $faktorAir, 3) : ($pemakaian < 0 ? 0.000 : $pemakaian);
+
                 // Simpan atau perbarui pembacaan air
                 TenantWaterReading::updateOrCreate(
                     [
@@ -396,7 +407,7 @@ class TenantWaterUsageController extends Controller
                         'tanggal_catat'   => $tanggal,
                         'stand_awal'      => $awal,
                         'stand_akhir'     => $akhir,
-                        'pemakaian'       => $pemakaian,
+                        'pemakaian'       => $finalPemakaian,
                         'catatan'         => $ket ?: null,
                         'keterangan'      => $ket ?: null,
                         'is_special_case' => $isSpecial,

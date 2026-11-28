@@ -109,9 +109,14 @@
                     <label style="font-size:0.8rem; font-weight:600; color:var(--text-muted); display:block; margin-bottom:6px;">
                         Stand Awal (Bulan Lalu):
                     </label>
-                    <input type="text" readonly class="form-control" style="background:var(--bg-main); font-weight:700; font-family:monospace; font-size:1.1rem; color:var(--text-secondary); cursor:not-allowed;" value="{{ number_format($prevStand, 2, ',', '.') }}">
-                    <input type="hidden" name="stand_awal" id="standAwal" value="{{ $prevStand }}">
-                    <small style="color:var(--text-muted); font-size:0.72rem;">*Diambil otomatis dari akhir bulan lalu</small>
+                    @if(auth()->user()->isSuperAdmin())
+                        <input type="number" step="0.01" inputmode="decimal" name="stand_awal" id="standAwal" class="form-control" style="font-size:1.15rem; font-weight:800; font-family:monospace; border-color:#cbd5e1; padding:8px 12px;" value="{{ old('stand_awal', $existingReading ? (float)$existingReading->stand_awal : (float)$prevStand) }}" required oninput="calcLiveUsage()">
+                        <small style="color:var(--text-muted); font-size:0.72rem;">*Super Admin dapat menyesuaikan angka stand awal jika diperlukan</small>
+                    @else
+                        <input type="text" readonly class="form-control" style="background:var(--bg-main); font-weight:700; font-family:monospace; font-size:1.1rem; color:var(--text-secondary); cursor:not-allowed;" value="{{ number_format($existingReading ? $existingReading->stand_awal : $prevStand, 2, ',', '.') }}">
+                        <input type="hidden" name="stand_awal" id="standAwal" value="{{ $existingReading ? $existingReading->stand_awal : $prevStand }}">
+                        <small style="color:var(--text-muted); font-size:0.72rem;">*Diambil otomatis dari akhir bulan lalu</small>
+                    @endif
                 </div>
                 <div>
                     <label style="font-size:0.8rem; font-weight:700; color:#facc15; display:block; margin-bottom:6px;">
@@ -137,7 +142,7 @@
                         <label style="font-size:0.78rem; font-weight:600; color:var(--text-secondary); display:block; margin-bottom:4px;">
                             Pemakaian Manual (kWh):
                         </label>
-                        <input type="number" step="0.01" name="pemakaian" id="manualPemakaian" class="form-control" style="font-family:monospace; font-weight:700;" placeholder="Opsional jika rollover" value="{{ old('pemakaian', $existingReading?->pemakaian) }}">
+                        <input type="number" step="0.01" name="pemakaian" id="manualPemakaian" class="form-control" style="font-family:monospace; font-weight:700;" placeholder="Otomatis mengikuti kalkulasi stand" value="{{ old('pemakaian', ($existingReading && $existingReading->is_special_case) ? $existingReading->pemakaian : '') }}" {{ old('is_special_case', $existingReading?->is_special_case) ? '' : 'disabled' }}>
                     </div>
                     <div>
                         <label style="font-size:0.78rem; font-weight:600; color:var(--text-secondary); display:block; margin-bottom:4px;">
@@ -218,27 +223,31 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function calcLiveUsage() {
+    const awalInput = document.getElementById('standAwal');
     const inputVal = document.getElementById('standAkhir').value;
     const box = document.getElementById('liveCalcBox');
     const specialBox = document.getElementById('specialCaseBox');
     const isSpecialInput = document.getElementById('isSpecialCaseInput');
+    const manualPemakaian = document.getElementById('manualPemakaian');
     const btnSubmit = document.getElementById('btnSubmitEnergy');
     const btnSubmitNext = document.getElementById('btnSubmitEnergyNext');
 
     if (inputVal === '') {
         box.style.display = 'none';
         if (specialBox) specialBox.style.display = 'none';
+        if (manualPemakaian) manualPemakaian.disabled = true;
         btnSubmit.disabled = false;
         btnSubmitNext.disabled = false;
         return;
     }
 
+    const awal = awalInput ? (parseFloat(awalInput.value) || 0) : standAwalVal;
     const akhir = parseFloat(inputVal) || 0;
-    const usage = (akhir - standAwalVal) * faktor;
+    const usage = Math.max(0, (akhir - awal) * faktor);
 
     box.style.display = 'block';
 
-    if (akhir < standAwalVal) {
+    if (akhir < awal) {
         if (!isSuperAdmin) {
             box.style.background = 'rgba(239,68,68,0.18)';
             box.style.border = '1px solid rgba(239,68,68,0.4)';
@@ -247,7 +256,7 @@ function calcLiveUsage() {
                 <div style="display:flex; align-items:flex-start; gap:10px;">
                     <span style="font-size:1.3rem;">⛔</span>
                     <div>
-                        <strong style="display:block; margin-bottom:4px;">Akses Ditolak: Stand Akhir (${akhir}) Lebih Kecil dari Stand Awal (${standAwalVal})</strong>
+                        <strong style="display:block; margin-bottom:4px;">Akses Ditolak: Stand Akhir (${akhir}) Lebih Kecil dari Stand Awal (${awal})</strong>
                         <span>Kondisi stand mundur, meter rollover, atau kwh meter rusak/error <strong>hanya dapat diinput oleh Super Admin</strong>. Harap laporkan kendala meter ke Super Admin!</span>
                     </div>
                 </div>
@@ -257,6 +266,7 @@ function calcLiveUsage() {
             btnSubmit.style.opacity = '0.4';
             btnSubmitNext.style.opacity = '0.4';
             if (specialBox) specialBox.style.display = 'none';
+            if (manualPemakaian) manualPemakaian.disabled = true;
         } else {
             box.style.background = 'rgba(245,158,11,0.15)';
             box.style.border = '1px solid rgba(245,158,11,0.35)';
@@ -266,7 +276,7 @@ function calcLiveUsage() {
                     <span style="font-size:1.3rem;">⚠️</span>
                     <div>
                         <strong style="display:block; margin-bottom:4px;">Mode Stand Khusus (Super Admin)</strong>
-                        <span>Stand akhir (${akhir}) lebih kecil dari stand awal (${standAwalVal}). Silakan lengkapi Pemakaian Manual &amp; Keterangan Kendala di bawah.</span>
+                        <span>Stand akhir (${akhir}) lebih kecil dari stand awal (${awal}). Silakan lengkapi Pemakaian Manual &amp; Keterangan Kendala di bawah.</span>
                     </div>
                 </div>
             `;
@@ -277,6 +287,7 @@ function calcLiveUsage() {
             if (specialBox) {
                 specialBox.style.display = 'block';
                 isSpecialInput.value = '1';
+                if (manualPemakaian) manualPemakaian.disabled = false;
             }
         }
     } else {
@@ -285,17 +296,22 @@ function calcLiveUsage() {
         box.style.color = '#22c55e';
         box.innerHTML = `
             <div style="display:flex; justify-content:space-between; align-items:center;">
-                <span>Estimasi Pemakaian Listrik:</span>
-                <strong style="font-size:1.15rem; font-family:monospace;">+${usage.toLocaleString('id-ID', { minimumFractionDigits: 2 })} kWh</strong>
+                <span>Kalkulasi Pemakaian Listrik:</span>
+                <strong style="font-size:1.15rem; font-family:monospace;">+${usage.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kWh</strong>
             </div>
         `;
         btnSubmit.disabled = false;
         btnSubmitNext.disabled = false;
         btnSubmit.style.opacity = '1';
         btnSubmitNext.style.opacity = '1';
-        if (specialBox && !document.getElementById('keteranganKendala').value) {
+        const ketKendala = document.getElementById('keteranganKendala');
+        if (specialBox && (!ketKendala || !ketKendala.value)) {
             specialBox.style.display = 'none';
             isSpecialInput.value = '0';
+            if (manualPemakaian) {
+                manualPemakaian.disabled = true;
+                manualPemakaian.value = '';
+            }
         }
     }
 }

@@ -38,6 +38,23 @@ class TenantWaterReading extends Model
         'verified_at'     => 'datetime',
     ];
 
+    protected static function booted(): void
+    {
+        static::saving(function ($reading) {
+            // Jika bukan kasus khusus (stand mundur / override manual) dan nilai stand akhir >= stand awal:
+            // Selalu pastikan pemakaian sinkron dengan (stand_akhir - stand_awal) * faktor_kali
+            if (! $reading->is_special_case && $reading->stand_akhir !== null && $reading->stand_awal !== null) {
+                $akhir = (float) $reading->stand_akhir;
+                $awal  = (float) $reading->stand_awal;
+                if ($akhir >= $awal) {
+                    $tenant = $reading->tenant ?: Tenant::find($reading->tenant_id);
+                    $faktor = (float) ($tenant?->faktor_kali_air ?: 1.0);
+                    $reading->pemakaian = round(($akhir - $awal) * $faktor, 3);
+                }
+            }
+        });
+    }
+
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class, 'tenant_id');

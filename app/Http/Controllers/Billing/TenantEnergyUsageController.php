@@ -193,7 +193,10 @@ class TenantEnergyUsageController extends Controller
 
         $standAwal = (float) $validated['stand_awal'];
         $standAkhir = (float) $validated['stand_akhir'];
-        $isSpecial = $request->boolean('is_special_case') || ($standAkhir < $standAwal) || !empty($request->input('keterangan'));
+        $isSpecialCaseInput = $request->boolean('is_special_case');
+        $isStandMundur = ($standAkhir < $standAwal);
+        $keteranganText = $request->input('keterangan') ?: ($validated['catatan'] ?? null);
+        $isSpecial = $isSpecialCaseInput || $isStandMundur || !empty($request->input('keterangan'));
 
         // KASUS KHUSUS: STAND MUNDUR / KWH METER ERROR
         // Hanya boleh diinput oleh role SUPER ADMIN
@@ -205,12 +208,14 @@ class TenantEnergyUsageController extends Controller
 
         $faktor = (float) ($tenant->faktor_kali_listrik ?: 1.0);
 
-        if ($request->filled('pemakaian') && $isSuperAdmin) {
+        // Hanya gunakan pemakaian manual override jika is_special_case aktif ATAU stand mundur
+        if (($isSpecialCaseInput || $isStandMundur) && $request->filled('pemakaian') && $isSuperAdmin) {
             $pemakaian = (float) $request->input('pemakaian');
             if ($pemakaian < 0) {
                 $pemakaian = 0.0; // Opsi B: pemakaian tidak boleh negatif
             }
         } else {
+            // Selalu hitung otomatis mengikuti data input manual: (Stand Akhir - Stand Awal) * Faktor Kali
             $pemakaian = ($standAkhir - $standAwal) * $faktor;
             if ($pemakaian < 0) {
                 $pemakaian = 0; // Proteksi rollover & Opsi B
@@ -441,6 +446,8 @@ class TenantEnergyUsageController extends Controller
 
                 $meterType = $isEv ? 'ev' : 'regular';
                 $isSpecial = !empty($ket) || ($akhir < $awal) || ($pemakaian <= 0 && ($akhir < $awal));
+                $faktorListrik = (float) ($tenant->faktor_kali_listrik ?: 1.0);
+                $finalPemakaian = ($akhir >= $awal) ? round(($akhir - $awal) * $faktorListrik, 2) : ($pemakaian < 0 ? 0.00 : $pemakaian);
 
                 // Simpan atau perbarui pembacaan
                 TenantEnergyReading::updateOrCreate(
@@ -455,7 +462,7 @@ class TenantEnergyUsageController extends Controller
                         'daya'            => $daya > 0 ? $daya : ($isEv ? $tenant->daya_ev : $tenant->daya_listrik),
                         'stand_awal'      => $awal,
                         'stand_akhir'     => $akhir,
-                        'pemakaian'       => $pemakaian < 0 ? 0.00 : $pemakaian,
+                        'pemakaian'       => $finalPemakaian,
                         'tarif_per_kwh'   => 1699.53,
                         'catatan'         => $ket ?: null,
                         'keterangan'      => $ket ?: null,
