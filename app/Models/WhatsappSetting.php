@@ -236,6 +236,22 @@ class WhatsappSetting extends Model
             }
         }
 
+        // 3. Fallback Pengaman: Jika toggle grup/nomor tidak tercentang tetapi ada data grup atau nomor aktif,
+        // gunakan semua target aktif tersebut agar otomatisasi tidak gagal kirim.
+        if (empty($targets)) {
+            foreach ($this->getActiveGroups() as $group) {
+                if (! in_array($group['id'], $targets, true)) {
+                    $targets[] = $group['id'];
+                }
+            }
+            foreach ($this->getActivePhoneNumbers() as $item) {
+                $num = preg_replace('/[^0-9@.a-zA-Z_-]/', '', $item['number']);
+                if (! empty($num) && ! in_array($num, $targets, true)) {
+                    $targets[] = $num;
+                }
+            }
+        }
+
         return $targets;
     }
 

@@ -380,18 +380,50 @@ Route::middleware('auth')->group(function () {
 });
 
 // ── Web-Cron Fallback Trigger (Bypass Shell & Server Cron Restrictions) ──
-Route::get('/cron/trigger-schedule/{key}', function ($key) {
+Route::get('/cron/trigger-schedule/{key}', function ($key, Illuminate\Http\Request $request) {
     $expectedKey = config('app.cron_key', 'kprbeta-cron-secret-2026');
     abort_unless($key === $expectedKey, 403, 'Akses ditolak: Kunci Cron tidak valid.');
 
+    // 1. Eksekusi Laravel Scheduler
     Illuminate\Support\Facades\Artisan::call('schedule:run');
-    $output = Illuminate\Support\Facades\Artisan::output();
+    $schedulerOutput = Illuminate\Support\Facades\Artisan::output();
+
+    // 2. Kumpulkan Diagnostik Pengaturan WhatsApp
+    $diagnostic = [];
+    try {
+        if (Illuminate\Support\Facades\Schema::hasTable('whatsapp_notification_settings')) {
+            $setting = \App\Models\WhatsappSetting::getSetting();
+            $diagnostic = [
+                'server_time'       => now('Asia/Jakarta')->format('Y-m-d H:i:s') . ' WIB',
+                'is_active'         => (bool) $setting->is_active,
+                'scheduled_time'    => $setting->scheduled_time . ' WIB',
+                'send_to_group'     => (bool) $setting->send_to_group,
+                'send_to_numbers'   => (bool) $setting->send_to_numbers,
+                'all_targets'       => $setting->getAllActiveTargets(),
+                'has_token'         => ! empty($setting->getFonnteToken()),
+                'is_sent_today'     => $setting->isSentToday(),
+                'last_sent_date'    => $setting->last_sent_date ? (string) $setting->last_sent_date : null,
+                'last_sent_at'      => $setting->last_sent_at ? $setting->last_sent_at->timezone('Asia/Jakarta')->toDateTimeString() : null,
+                'last_sent_status'  => $setting->last_sent_status,
+            ];
+
+            // Jika dipanggil dengan ?direct=1, eksekusi langsung command whatsapp in-process
+            if ($request->has('direct') || $request->has('test')) {
+                Illuminate\Support\Facades\Artisan::call('whatsapp:send-daily-summary');
+                $diagnostic['direct_run_output'] = trim(Illuminate\Support\Facades\Artisan::output());
+                $diagnostic['direct_run_status'] = 'COMPLETED';
+            }
+        }
+    } catch (\Throwable $e) {
+        $diagnostic['error'] = $e->getMessage();
+    }
 
     return response()->json([
-        'status'    => true,
-        'message'   => 'Laravel Scheduler executed successfully via Web-Cron',
-        'output'    => trim($output) ?: 'No tasks due at this minute',
-        'timestamp' => now('Asia/Jakarta')->toDateTimeString(),
+        'status'     => true,
+        'message'    => 'Laravel Scheduler executed successfully via Web-Cron',
+        'output'     => trim($schedulerOutput) ?: 'No tasks due at this minute',
+        'diagnostic' => $diagnostic,
+        'timestamp'  => now('Asia/Jakarta')->toDateTimeString(),
     ]);
 })->name('cron.web-trigger');
 

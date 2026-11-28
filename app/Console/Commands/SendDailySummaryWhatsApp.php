@@ -49,6 +49,18 @@ class SendDailySummaryWhatsApp extends Command
             $targets = [$this->option('target')];
         } else {
             $targets = $setting->getAllActiveTargets();
+            if (empty($targets)) {
+                // Ekstra fallback jika getAllActiveTargets masih kosong
+                foreach ($setting->getActiveGroups() as $group) {
+                    $targets[] = $group['id'];
+                }
+                foreach ($setting->getActivePhoneNumbers() as $item) {
+                    $num = preg_replace('/[^0-9@.a-zA-Z_-]/', '', $item['number']);
+                    if (! empty($num) && ! in_array($num, $targets, true)) {
+                        $targets[] = $num;
+                    }
+                }
+            }
             if (empty($targets) && $fonnteService->getDefaultTarget()) {
                 $targets = [$fonnteService->getDefaultTarget()];
             }

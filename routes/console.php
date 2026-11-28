@@ -54,9 +54,19 @@ Illuminate\Support\Facades\Schedule::call(function () {
     Illuminate\Support\Facades\Cache::forever('last_scheduler_run_at', now('Asia/Jakarta')->toDateTimeString());
 })->everyMinute()->name('scheduler-heartbeat');
 
-// ── Jadwal Otomatisasi Notifikasi WhatsApp (Sistem Catch-Up Andal & Toleransi Jitter) ──
-Illuminate\Support\Facades\Schedule::command('whatsapp:send-daily-summary')
+// ── Jadwal Otomatisasi Notifikasi WhatsApp (Sistem Catch-Up Andal & Eksekusi In-Process) ──
+Illuminate\Support\Facades\Schedule::call(function () {
+    Illuminate\Support\Facades\Log::info('[Scheduler] Memulai eksekusi in-process whatsapp:send-daily-summary');
+    try {
+        Illuminate\Support\Facades\Artisan::call('whatsapp:send-daily-summary');
+        $output = Illuminate\Support\Facades\Artisan::output();
+        Illuminate\Support\Facades\Log::info('[Scheduler] Selesai eksekusi in-process whatsapp:send-daily-summary: ' . trim($output));
+    } catch (\Throwable $e) {
+        Illuminate\Support\Facades\Log::error('[Scheduler] Error eksekusi in-process whatsapp:send-daily-summary: ' . $e->getMessage());
+    }
+})
     ->everyMinute()
+    ->name('whatsapp-daily-summary')
     ->when(function () {
         try {
             if (! Illuminate\Support\Facades\Schema::hasTable('whatsapp_notification_settings')) {
@@ -77,7 +87,7 @@ Illuminate\Support\Facades\Schedule::command('whatsapp:send-daily-summary')
 
             $now = now('Asia/Jakarta');
             $todayStr = $now->toDateString();
-            $targetTimeStr = $setting->scheduled_time ?: '18:00';
+            $targetTimeStr = trim($setting->scheduled_time ?: '18:00');
 
             // 3. Waktu target kirim hari ini
             try {
@@ -94,13 +104,7 @@ Illuminate\Support\Facades\Schedule::command('whatsapp:send-daily-summary')
             return false;
         }
     })
-    ->before(function () {
-        Illuminate\Support\Facades\Log::info('[Scheduler] Memulai eksekusi otomatis harian whatsapp:send-daily-summary');
-    })
-    ->after(function () {
-        Illuminate\Support\Facades\Log::info('[Scheduler] Selesai eksekusi otomatis harian whatsapp:send-daily-summary');
-    })
-    ->description("Kirim executive summary harian ke WhatsApp via Fonnte dengan mekanisme Catch-Up otomatis jika cron hostinger sempat terlambat");
+    ->description("Kirim executive summary harian ke WhatsApp via Fonnte dengan mekanisme Catch-Up otomatis in-process");
 
 
 
