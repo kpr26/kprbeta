@@ -689,148 +689,27 @@ class BillingHubController extends Controller
     }
 
     /**
-     * Export / Download ZIP Backup Semua Foto Meteran Bulanan
+     * Export / Download ZIP Backup Semua Foto & Lembar Bukti PDF Per Unit
+     * Menggunakan memory streaming anti-timeout dan struktur rapi per unit untuk arsip lokal & Google Drive.
      */
-    public function downloadPhotosZip(Request $request)
+    public function downloadPhotosZip(Request $request, GoogleDriveBackupService $driveService)
     {
+        @ini_set('memory_limit', '512M');
+        @set_time_limit(300);
+
         $year   = (int) $request->input('year', now()->year);
         $month  = (int) $request->input('month', now()->month);
-        $type   = $request->input('type', 'all'); // 'all', 'energy', 'ev', 'water'
         $lantai = $request->input('lantai');
 
-        $tenantQuery = Tenant::where('is_active', true);
-        if (!empty($lantai) && $lantai !== 'all') {
-            $tenantQuery->where('lantai', $lantai);
-        }
-        $tenants = $tenantQuery->orderByRaw('CAST(lantai AS UNSIGNED), lantai, nomor_unit')->get();
+        $tempFile = $driveService->createGoogleDriveZipArchive($year, $month, $lantai);
 
-        $energyReadings = TenantEnergyReading::with('user')
-            ->where('periode_tahun', $year)
-            ->where('periode_bulan', $month)
-            ->get()
-            ->groupBy('tenant_id');
+        $namaBulan = [1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'][$month] ?? (string)$month;
+        $downloadName = "Backup_GoogleDrive_Meteran_{$namaBulan}_{$year}.zip";
 
-        $waterReadings = TenantWaterReading::with('user')
-            ->where('periode_tahun', $year)
-            ->where('periode_bulan', $month)
-            ->get()
-            ->keyBy('tenant_id');
-
-        $tempFile = tempnam(sys_get_temp_dir(), 'kpr_meter_photos_');
-        $zip = new \ZipArchive();
-
-        if ($zip->open($tempFile, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
-            return back()->with('error', 'Gagal membuat file arsip ZIP foto.');
-        }
-
-        $manifestRows = [];
-        $manifestRows[] = ['Jenis Meter', 'Lantai', 'Nomor Unit', 'No. Seri Meter', 'Stand Akhir', 'Pemakaian', 'Petugas', 'Tanggal Catat', 'File Foto'];
-        $photosCount = 0;
-
-        foreach ($tenants as $t) {
-            $tEnergy = $energyReadings->get($t->id, collect());
-            $regE = $tEnergy->firstWhere('meter_type', 'regular') ?? $tEnergy->where('meter_type', '!=', 'ev')->first() ?? $tEnergy->first();
-            $evE  = $tEnergy->firstWhere('meter_type', 'ev') ?? $tEnergy->firstWhere('meter_type', 'ev_charger');
-            $w    = $waterReadings->get($t->id);
-
-            // 1. Foto Listrik Reguler
-            if (($type === 'all' || $type === 'energy') && $regE && $regE->foto_meter) {
-                if (Storage::disk('public')->exists($regE->foto_meter)) {
-                    $content = Storage::disk('public')->get($regE->foto_meter);
-                    $ext = pathinfo($regE->foto_meter, PATHINFO_EXTENSION) ?: 'jpg';
-                    $zipEntry = "Listrik_Reguler/Lantai_{$t->lantai}/Unit_{$t->nomor_unit}_KWH_{$regE->stand_akhir}kwh.{$ext}";
-                    $zip->addFromString($zipEntry, $content);
-                    $photosCount++;
-                    $manifestRows[] = [
-                        'Listrik Reguler',
-                        $t->lantai,
-                        $t->nomor_unit,
-                        $t->nomor_meter_listrik ?? '—',
-                        $regE->stand_akhir,
-                        $regE->pemakaian,
-                        $regE->user?->name ?? '—',
-                        $regE->tanggal_catat?->format('d/m/Y') ?? '—',
-                        $zipEntry,
-                    ];
-                }
-            }
-
-            // 2. Foto Listrik EV
-            if (($type === 'all' || $type === 'ev' || $type === 'energy') && $evE && $evE->foto_meter) {
-                if (Storage::disk('public')->exists($evE->foto_meter)) {
-                    $content = Storage::disk('public')->get($evE->foto_meter);
-                    $ext = pathinfo($evE->foto_meter, PATHINFO_EXTENSION) ?: 'jpg';
-                    $zipEntry = "Listrik_EV_Charger/Lantai_{$t->lantai}/Unit_{$t->nomor_unit}_EV_{$evE->stand_akhir}kwh.{$ext}";
-                    $zip->addFromString($zipEntry, $content);
-                    $photosCount++;
-                    $manifestRows[] = [
-                        'Listrik EV Charger',
-                        $t->lantai,
-                        $t->nomor_unit,
-                        $t->nomor_meter_ev ?? '—',
-                        $evE->stand_akhir,
-                        $evE->pemakaian,
-                        $evE->user?->name ?? '—',
-                        $evE->tanggal_catat?->format('d/m/Y') ?? '—',
-                        $zipEntry,
-                    ];
-                }
-            }
-
-            // 3. Foto Water Meter
-            if (($type === 'all' || $type === 'water') && $w && $w->foto_meter) {
-                if (Storage::disk('public')->exists($w->foto_meter)) {
-                    $content = Storage::disk('public')->get($w->foto_meter);
-                    $ext = pathinfo($w->foto_meter, PATHINFO_EXTENSION) ?: 'jpg';
-                    $zipEntry = "Water_Meter/Lantai_{$t->lantai}/Unit_{$t->nomor_unit}_PAM_{$w->stand_akhir}m3.{$ext}";
-                    $zip->addFromString($zipEntry, $content);
-                    $photosCount++;
-                    $manifestRows[] = [
-                        'Water Meter',
-                        $t->lantai,
-                        $t->nomor_unit,
-                        $t->nomor_meter_air ?? '—',
-                        $w->stand_akhir,
-                        $w->pemakaian,
-                        $w->user?->name ?? '—',
-                        $w->tanggal_catat?->format('d/m/Y') ?? '—',
-                        $zipEntry,
-                    ];
-                }
-            }
-        }
-
-        // Tulis manifest CSV ke dalam ZIP
-        $csvBuffer = fopen('php://temp', 'r+');
-        foreach ($manifestRows as $row) {
-            fputcsv($csvBuffer, $row);
-        }
-        rewind($csvBuffer);
-        $manifestContent = stream_get_contents($csvBuffer);
-        fclose($csvBuffer);
-
-        $zip->addFromString("MANIFEST_BUKTI_FOTO_{$year}_{$month}.csv", $manifestContent);
-
-        if ($photosCount === 0) {
-            $zip->addFromString("README.txt", "Belum ada bukti foto fisik meteran yang tersimpan untuk periode {$month}/{$year}. Foto dapat diunggah melalui menu Quick Input atau form pencatatan bulanan.");
-        }
-
-        $zip->close();
-
-        $zipData = file_get_contents($tempFile);
-        if (file_exists($tempFile)) {
-            @unlink($tempFile);
-        }
-
-        $namaBulan = [1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Ags', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'][$month] ?? $month;
-        $downloadName = "Backup_Foto_Meter_{$namaBulan}_{$year}.zip";
-
-        return response($zipData, 200, [
-            'Content-Type'        => 'application/zip',
-            'Content-Disposition' => "attachment; filename=\"{$downloadName}\"",
-            'Content-Length'      => strlen($zipData),
-            'Pragma'              => 'no-cache',
-        ]);
+        return response()->download($tempFile, $downloadName, [
+            'Content-Type' => 'application/zip',
+            'Pragma'       => 'no-cache',
+        ])->deleteFileAfterSend(true);
     }
 
     /**
@@ -914,26 +793,7 @@ class BillingHubController extends Controller
      */
     public function downloadGoogleDriveZip(Request $request, GoogleDriveBackupService $driveService)
     {
-        $year   = (int) $request->input('year', now()->year);
-        $month  = (int) $request->input('month', now()->month);
-        $lantai = $request->input('lantai');
-
-        $tempFile = $driveService->createGoogleDriveZipArchive($year, $month, $lantai);
-
-        $zipData = file_get_contents($tempFile);
-        if (file_exists($tempFile)) {
-            @unlink($tempFile);
-        }
-
-        $namaBulan = [1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'][$month] ?? (string)$month;
-        $downloadName = "Backup_GoogleDrive_Meteran_{$namaBulan}_{$year}.zip";
-
-        return response($zipData, 200, [
-            'Content-Type'        => 'application/zip',
-            'Content-Disposition' => "attachment; filename=\"{$downloadName}\"",
-            'Content-Length'      => strlen($zipData),
-            'Pragma'              => 'no-cache',
-        ]);
+        return $this->downloadPhotosZip($request, $driveService);
     }
 
     /**

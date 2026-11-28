@@ -533,6 +533,9 @@ class GoogleDriveBackupService
      */
     public function createGoogleDriveZipArchive(int $year, int $month, ?string $lantai = null): string
     {
+        @ini_set('memory_limit', '512M');
+        @set_time_limit(300);
+
         $namaBulan = [
             1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
             5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
@@ -598,41 +601,52 @@ class GoogleDriveBackupService
             $safeUnitFile = preg_replace('/[^A-Za-z0-9_\-]/', '_', $unitCode);
             $unitFolderPath = "{$rootFolderName}/{$unitFolderName}";
 
-            // 1. Generate Dokumen PDF Lembar Bukti Fisik Meteran Resmi untuk unit ini
-            $unitPdfData = $this->pdfService->generateUnitPdf($t, $year, $month, $regE, $evE, $w);
             $pdfFileName = "Bukti_Meteran_Unit_{$safeUnitFile}_{$namaBulan}_{$year}.pdf";
-            $zip->addFromString("{$unitFolderPath}/{$pdfFileName}", $unitPdfData);
+
+            // 1. Generate Dokumen PDF Lembar Bukti Fisik Meteran Resmi untuk unit ini
+            try {
+                $unitPdfData = $this->pdfService->generateUnitPdf($t, $year, $month, $regE, $evE, $w);
+                if (!empty($unitPdfData)) {
+                    $zip->addFromString("{$unitFolderPath}/{$pdfFileName}", $unitPdfData);
+                }
+            } catch (\Throwable $e) {}
 
             $hasPhotoListrik = 'Tidak';
             $hasPhotoAir = 'Tidak';
 
             // 2. Lampirkan Foto Fisik Meteran Listrik
             if ($regE && $regE->foto_meter) {
-                $fotoBytes = $this->getFileBytes($regE->foto_meter);
-                if (!empty($fotoBytes)) {
-                    $ext = strtolower(pathinfo($regE->foto_meter, PATHINFO_EXTENSION)) ?: 'jpg';
-                    $zip->addFromString("{$unitFolderPath}/Foto_Listrik_Unit_{$safeUnitFile}.{$ext}", $fotoBytes);
-                    $hasPhotoListrik = 'Ya';
-                }
+                try {
+                    $fotoBytes = $this->getFileBytes($regE->foto_meter);
+                    if (!empty($fotoBytes)) {
+                        $ext = strtolower(pathinfo($regE->foto_meter, PATHINFO_EXTENSION)) ?: 'jpg';
+                        $zip->addFromString("{$unitFolderPath}/Foto_Listrik_Unit_{$safeUnitFile}.{$ext}", $fotoBytes);
+                        $hasPhotoListrik = 'Ya';
+                    }
+                } catch (\Throwable $e) {}
             }
 
             // 3. Lampirkan Foto Fisik Meteran EV (jika ada fasilitas EV)
             if ($t->has_ev_charger && $evE && $evE->foto_meter) {
-                $fotoBytes = $this->getFileBytes($evE->foto_meter);
-                if (!empty($fotoBytes)) {
-                    $ext = strtolower(pathinfo($evE->foto_meter, PATHINFO_EXTENSION)) ?: 'jpg';
-                    $zip->addFromString("{$unitFolderPath}/Foto_EV_Unit_{$safeUnitFile}.{$ext}", $fotoBytes);
-                }
+                try {
+                    $fotoBytes = $this->getFileBytes($evE->foto_meter);
+                    if (!empty($fotoBytes)) {
+                        $ext = strtolower(pathinfo($evE->foto_meter, PATHINFO_EXTENSION)) ?: 'jpg';
+                        $zip->addFromString("{$unitFolderPath}/Foto_EV_Unit_{$safeUnitFile}.{$ext}", $fotoBytes);
+                    }
+                } catch (\Throwable $e) {}
             }
 
             // 4. Lampirkan Foto Fisik Water Meter (Air)
             if ($w && $w->foto_meter) {
-                $fotoBytes = $this->getFileBytes($w->foto_meter);
-                if (!empty($fotoBytes)) {
-                    $ext = strtolower(pathinfo($w->foto_meter, PATHINFO_EXTENSION)) ?: 'jpg';
-                    $zip->addFromString("{$unitFolderPath}/Foto_Water_Meter_Unit_{$safeUnitFile}.{$ext}", $fotoBytes);
-                    $hasPhotoAir = 'Ya';
-                }
+                try {
+                    $fotoBytes = $this->getFileBytes($w->foto_meter);
+                    if (!empty($fotoBytes)) {
+                        $ext = strtolower(pathinfo($w->foto_meter, PATHINFO_EXTENSION)) ?: 'jpg';
+                        $zip->addFromString("{$unitFolderPath}/Foto_Water_Meter_Unit_{$safeUnitFile}.{$ext}", $fotoBytes);
+                        $hasPhotoAir = 'Ya';
+                    }
+                } catch (\Throwable $e) {}
             }
 
             $petugas = $regE?->user?->name ?? $evE?->user?->name ?? $w?->user?->name ?? 'Teknisi Engineering';
