@@ -205,7 +205,17 @@
             <h4 style="font-size:0.8rem; font-weight:700; color:#facc15; text-transform:uppercase; margin:0 0 10px;">Spesifikasi Meter Listrik</h4>
             <div style="font-size:0.85rem; line-height:1.6;">
                 <div>No. Meter: <strong style="color:#facc15; font-family:monospace;">{{ $tenant->nomor_meter_listrik ?? '— Tidak Ada' }}</strong></div>
-                <div>Daya Listrik: <strong style="color:var(--text-primary);">{{ $tenant->daya_listrik_va ? number_format($tenant->daya_listrik_va, 0, ',', '.') . ' VA' : '—' }}</strong></div>
+                @php
+                    $vaShow = (float)$tenant->daya_listrik > 0 ? (int) round((float)$tenant->daya_listrik * 1000) : (int)$tenant->daya_listrik_va;
+                    $kvaShow = (float)$tenant->daya_listrik > 0 ? (float)$tenant->daya_listrik : round($vaShow / 1000, 2);
+                @endphp
+                <div>
+                    Daya Listrik:
+                    <strong style="color:var(--text-primary);">{{ $vaShow ? number_format($vaShow, 0, ',', '.') . ' VA' : '—' }}</strong>
+                    @if($kvaShow > 0)
+                        <span style="font-size:0.74rem; color:var(--text-muted);">({{ $n($kvaShow) }} kVA &bull; Min 40 Jam: <strong style="color:#facc15;">{{ $n($kvaShow * 40) }} kWh</strong>)</span>
+                    @endif
+                </div>
                 <div>Faktor Kali (CT): <strong style="color:var(--text-primary);">{{ (float)$tenant->faktor_kali_listrik }}x</strong></div>
                 @if($tenant->has_ev_charger)
                     <div style="margin-top:4px; padding-top:4px; border-top:1px dashed rgba(250,204,21,0.2); color:#38bdf8;">

@@ -121,6 +121,14 @@ class TenantController extends Controller
         $validated['faktor_kali_listrik'] = $validated['faktor_kali_listrik'] ?? 1.0000;
         $validated['faktor_kali_air']     = $validated['faktor_kali_air'] ?? 1.0000;
 
+        if ($request->filled('daya_listrik')) {
+            $validated['daya_listrik']    = (float) $validated['daya_listrik'];
+            $validated['daya_listrik_va'] = (int) round($validated['daya_listrik'] * 1000);
+        } elseif ($request->filled('daya_listrik_va')) {
+            $validated['daya_listrik_va'] = (int) $validated['daya_listrik_va'];
+            $validated['daya_listrik']    = round($validated['daya_listrik_va'] / 1000, 2);
+        }
+
         $tenant = Tenant::create($validated);
 
         return redirect()->route('billing.tenants.index')
@@ -304,10 +312,52 @@ class TenantController extends Controller
         $validated['faktor_kali_listrik'] = $validated['faktor_kali_listrik'] ?? 1.0000;
         $validated['faktor_kali_air']     = $validated['faktor_kali_air'] ?? 1.0000;
 
+        if ($request->filled('daya_listrik')) {
+            $validated['daya_listrik']    = (float) $validated['daya_listrik'];
+            $validated['daya_listrik_va'] = (int) round($validated['daya_listrik'] * 1000);
+        } elseif ($request->filled('daya_listrik_va')) {
+            $validated['daya_listrik_va'] = (int) $validated['daya_listrik_va'];
+            $validated['daya_listrik']    = round($validated['daya_listrik_va'] / 1000, 2);
+        }
+
         $tenant->update($validated);
 
+        // Sinkronkan perubahan daya ke pencatatan listrik periode aktif & ke depan
+        // agar perhitungan minimum jam nyala (40 jam) dan ekspor tagihan langsung mengikuti daya terpasang terbaru.
+        $activeSetting = \App\Models\BillingPeriodSetting::current();
+        $activeYear    = (int) ($activeSetting->active_year ?? now()->year);
+        $activeMonth   = (int) ($activeSetting->active_month ?? now()->month);
+
+        if ($tenant->daya_listrik !== null) {
+            \App\Models\TenantEnergyReading::where('tenant_id', $tenant->id)
+                ->where(function ($q) {
+                    $q->where('meter_type', 'regular')->orWhereNull('meter_type');
+                })
+                ->where(function ($q) use ($activeYear, $activeMonth) {
+                    $q->where('periode_tahun', '>', $activeYear)
+                      ->orWhere(function ($sub) use ($activeYear, $activeMonth) {
+                          $sub->where('periode_tahun', $activeYear)
+                              ->where('periode_bulan', '>=', $activeMonth);
+                      });
+                })
+                ->update(['daya' => (float) $tenant->daya_listrik]);
+        }
+
+        if ($tenant->has_ev_charger && $tenant->daya_ev !== null) {
+            \App\Models\TenantEnergyReading::where('tenant_id', $tenant->id)
+                ->where('meter_type', 'ev')
+                ->where(function ($q) use ($activeYear, $activeMonth) {
+                    $q->where('periode_tahun', '>', $activeYear)
+                      ->orWhere(function ($sub) use ($activeYear, $activeMonth) {
+                          $sub->where('periode_tahun', $activeYear)
+                              ->where('periode_bulan', '>=', $activeMonth);
+                      });
+                })
+                ->update(['daya' => (float) $tenant->daya_ev]);
+        }
+
         return redirect()->route('billing.tenants.index')
-            ->with('success', "Data tenant '{$tenant->nama_tenant}' berhasil diperbarui.");
+            ->with('success', "Data tenant '{$tenant->nama_tenant}' berhasil diperbarui (Daya & Min Jam Nyala 40 Jam ikut tersinkron).");
     }
 
     /**

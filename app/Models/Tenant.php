@@ -38,10 +38,26 @@ class Tenant extends Model
         'faktor_kali_listrik' => 'decimal:4',
         'faktor_kali_air'     => 'decimal:4',
         'daya_listrik_va'     => 'integer',
-        'daya_listrik'        => 'decimal:2',
+        'daya_listrik'        => 'float',
         'has_ev_charger'      => 'boolean',
-        'daya_ev'             => 'decimal:2',
+        'daya_ev'             => 'float',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (Tenant $tenant) {
+            // Selalu sinkronkan daya_listrik (kVA) dan daya_listrik_va (VA)
+            if ($tenant->isDirty('daya_listrik') && $tenant->daya_listrik !== null) {
+                $tenant->daya_listrik_va = (int) round((float) $tenant->daya_listrik * 1000);
+            } elseif ($tenant->isDirty('daya_listrik_va') && $tenant->daya_listrik_va !== null) {
+                $tenant->daya_listrik = round((float) $tenant->daya_listrik_va / 1000, 2);
+            } elseif ($tenant->daya_listrik !== null && (int) $tenant->daya_listrik_va === 0 && (float) $tenant->daya_listrik > 0) {
+                $tenant->daya_listrik_va = (int) round((float) $tenant->daya_listrik * 1000);
+            } elseif ($tenant->daya_listrik_va !== null && (float) $tenant->daya_listrik == 0 && (int) $tenant->daya_listrik_va > 0) {
+                $tenant->daya_listrik = round((float) $tenant->daya_listrik_va / 1000, 2);
+            }
+        });
+    }
 
     /**
      * Relasi ke pencatatan listrik bulanan

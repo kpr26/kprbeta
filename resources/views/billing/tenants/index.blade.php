@@ -113,8 +113,11 @@
                                     <span style="color:#facc15;">⚡</span>
                                     <span style="font-family:monospace; font-weight:600; color:var(--text-primary);">{{ $t->nomor_meter_listrik }}</span>
                                 </div>
+                                @php
+                                    $vaVal = (float)$t->daya_listrik > 0 ? (int) round((float)$t->daya_listrik * 1000) : (int)$t->daya_listrik_va;
+                                @endphp
                                 <div style="font-size:0.72rem; color:var(--text-muted);">
-                                    {{ $t->daya_listrik_va ? number_format($t->daya_listrik_va, 0, ',', '.') . ' VA' : 'Daya —' }} 
+                                    {{ $vaVal ? number_format($vaVal, 0, ',', '.') . ' VA' : 'Daya —' }}
                                     (FK: {{ (float)$t->faktor_kali_listrik }}x)
                                 </div>
                             @else

@@ -71,7 +71,9 @@
                     </div>
                     <div>
                         <label style="font-size:0.78rem; font-weight:600; color:var(--text-muted); display:block; margin-bottom:4px;">Daya Listrik (kVA):</label>
-                        <input type="number" step="0.01" name="daya_listrik" class="form-control" value="{{ old('daya_listrik', $tenant->daya_listrik ?: round($tenant->daya_listrik_va / 1000, 2)) }}">
+                        @php $currDaya = (float) ($tenant->daya_listrik ?: round($tenant->daya_listrik_va / 1000, 2)); @endphp
+                        <input type="number" step="any" inputmode="decimal" name="daya_listrik" id="dayaListrikInput" class="form-control" value="{{ old('daya_listrik', \App\Helpers\BillingHelper::formatRaw($currDaya)) }}" oninput="updateDayaPreview()">
+                        <small id="dayaListrikHint" style="color:var(--text-muted); font-size:0.7rem; display:block; margin-top:3px;"></small>
                     </div>
                     <div>
                         <label style="font-size:0.78rem; font-weight:600; color:var(--text-muted); display:block; margin-bottom:4px;">Faktor Kali (CT):</label>
@@ -161,4 +163,5 @@
         </div>
     </form>
 </div>
+@include('billing.tenants._daya-preview-script')
 @endsection
