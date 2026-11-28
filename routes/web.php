@@ -407,9 +407,12 @@ Route::get('/cron/trigger-schedule/{key}', function ($key, Illuminate\Http\Reque
                 'last_sent_status'  => $setting->last_sent_status,
             ];
 
-            // Jika dipanggil dengan ?direct=1, eksekusi langsung command whatsapp in-process
+            // Jika dipanggil dengan ?direct=1, jalankan simulasi dry-run secara aman tanpa mengirim pesan live
+            // (kecuali disertai ?force_send=1 secara eksplisit)
             if ($request->has('direct') || $request->has('test')) {
-                Illuminate\Support\Facades\Artisan::call('whatsapp:send-daily-summary');
+                $options = $request->boolean('force_send') ? [] : ['--dry-run' => true];
+                Illuminate\Support\Facades\Artisan::call('whatsapp:send-daily-summary', $options);
+                $diagnostic['direct_run_mode'] = $request->boolean('force_send') ? 'LIVE_FORCE_SEND' : 'DRY_RUN_ONLY';
                 $diagnostic['direct_run_output'] = trim(Illuminate\Support\Facades\Artisan::output());
                 $diagnostic['direct_run_status'] = 'COMPLETED';
             }

@@ -250,4 +250,50 @@ class WhatsAppNotificationTest extends TestCase
         $this->assertFalse($setting->isSentToday());
         $this->assertNull($setting->last_sent_date);
     }
+
+    public function test_scheduler_only_fires_within_15_minute_window_of_scheduled_time(): void
+    {
+        $setting = WhatsappSetting::getSetting();
+        $setting->update([
+            'is_active'        => true,
+            'scheduled_time'   => '13:30',
+            'last_sent_date'   => null,
+            'last_sent_at'     => null,
+            'last_sent_status' => null,
+        ]);
+
+        $schedule = app(\Illuminate\Console\Scheduling\Schedule::class);
+        $events = collect($schedule->events())->filter(function ($event) {
+            return str_contains((string) $event->description, 'Kirim executive summary harian');
+        });
+        $this->assertNotEmpty($events, 'Scheduled WhatsApp event must be registered');
+        $event = $events->first();
+
+        // 1. Sebelum jadwal (13:29 WIB) -> TIDAK BOLEH jalan
+        \Carbon\Carbon::setTestNow(\Carbon\Carbon::create(2026, 11, 28, 13, 29, 0, 'Asia/Jakarta'));
+        $this->assertFalse($event->filtersPass(app()));
+
+        // 2. Tepat pada jadwal (13:30 WIB) -> HARUS jalan
+        \Carbon\Carbon::setTestNow(\Carbon\Carbon::create(2026, 11, 28, 13, 30, 0, 'Asia/Jakarta'));
+        $this->assertTrue($event->filtersPass(app()));
+
+        // 3. Masih dalam toleransi jitter cron (13:35 WIB, belum terkirim) -> HARUS jalan
+        \Carbon\Carbon::setTestNow(\Carbon\Carbon::create(2026, 11, 28, 13, 35, 0, 'Asia/Jakarta'));
+        $this->assertTrue($event->filtersPass(app()));
+
+        // 4. Di luar toleransi jadwal (21:34 WIB / malam hari) -> TIDAK BOLEH nyasar kirim
+        \Carbon\Carbon::setTestNow(\Carbon\Carbon::create(2026, 11, 28, 21, 34, 0, 'Asia/Jakarta'));
+        $this->assertFalse($event->filtersPass(app()));
+
+        // 5. Setelah 15 menit berlalu (13:46 WIB) -> TIDAK BOLEH jalan
+        \Carbon\Carbon::setTestNow(\Carbon\Carbon::create(2026, 11, 28, 13, 46, 0, 'Asia/Jakarta'));
+        $this->assertFalse($event->filtersPass(app()));
+
+        // 6. Jika sudah terkirim hari ini pada 13:30, maka di 13:31 TIDAK BOLEH jalan ulang
+        \Carbon\Carbon::setTestNow(\Carbon\Carbon::create(2026, 11, 28, 13, 31, 0, 'Asia/Jakarta'));
+        $setting->markAsSentToday('SUCCESS');
+        $this->assertFalse($event->filtersPass(app()));
+
+        \Carbon\Carbon::setTestNow();
+    }
 }

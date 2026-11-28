@@ -154,14 +154,16 @@ class WhatsappSettingController extends Controller
 
         $primaryGroup = $cleanGroups[0] ?? null;
         $submittedToken = trim($request->input('fonnte_token', ''));
+        $newScheduledTime = trim($request->input('scheduled_time', '18:00'));
+        $scheduleChanged = $setting->scheduled_time !== $newScheduledTime;
 
-        $setting->update([
+        $updateData = [
             'fonnte_token'         => ! empty($submittedToken) ? $submittedToken : $setting->fonnte_token,
             'target_group_id'      => $primaryGroup ? $primaryGroup['id'] : null,
             'target_group_name'    => $primaryGroup ? $primaryGroup['name'] : null,
             'target_groups'        => $cleanGroups,
             'target_phone_numbers' => $cleanNumbers,
-            'scheduled_time'       => $request->input('scheduled_time', '18:00'),
+            'scheduled_time'       => $newScheduledTime,
             'is_active'            => $request->boolean('is_active', false),
             'send_to_group'        => $request->boolean('send_to_group', false),
             'send_to_numbers'      => $request->boolean('send_to_numbers', false),
@@ -170,7 +172,16 @@ class WhatsappSettingController extends Controller
             'success_template'     => $request->input('success_template'),
             'footer_template'      => $request->input('footer_template'),
             'updated_by'           => $user->id,
-        ]);
+        ];
+
+        // Jika jam jadwal diubah secara eksplisit, reset status pengiriman hari ini agar jadwal baru dapat berjalan
+        if ($scheduleChanged) {
+            $updateData['last_sent_date'] = null;
+            $updateData['last_sent_at'] = null;
+            $updateData['last_sent_status'] = null;
+        }
+
+        $setting->update($updateData);
 
         return redirect()->route('admin.whatsapp.settings')
             ->with('success', 'Pengaturan notifikasi WhatsApp otomatis berhasil diperbarui!');

@@ -96,9 +96,13 @@ Illuminate\Support\Facades\Schedule::call(function () {
                 $targetCarbon = \Carbon\Carbon::createFromFormat('Y-m-d H:i', "{$todayStr} 18:00", 'Asia/Jakarta');
             }
 
-            // 4. Mekanisme Catch-Up: Jika waktu saat ini sudah mencapai atau melewati jam kirim
-            // (misal sekarang >= 13:30 WIB) dan hari ini belum pernah terkirim, maka picu pengiriman!
-            return $now->greaterThanOrEqualTo($targetCarbon);
+            // 4. Jendela Jadwal & Toleransi Jitter Cron (15 Menit):
+            // Hanya picu pengiriman jika waktu saat ini berada dalam rentang [Jam Jadwal .. Jam Jadwal + 15 menit].
+            // Contoh jadwal 13:30 WIB -> aktif hanya pada 13:30 s/d 13:45 WIB (tetap terkirim walau cron hostinger telat beberapa menit),
+            // dan tidak akan pernah mengirim nyasar di luar jam tersebut (misal malam hari saat deploy/update).
+            $windowEndCarbon = $targetCarbon->copy()->addMinutes(15);
+
+            return $now->betweenIncluded($targetCarbon, $windowEndCarbon);
         } catch (\Throwable $e) {
             Illuminate\Support\Facades\Log::error('[Scheduler Condition] Error mengecek jadwal WhatsApp: ' . $e->getMessage());
             return false;
