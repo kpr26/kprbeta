@@ -148,10 +148,12 @@ class TenantController extends Controller
         $lastTenant  = $orderedTenants->last();
 
         $totalEnergyMonths = (int) ($tenant->energyReadings()
+            ->reorder()
             ->selectRaw('COUNT(DISTINCT CONCAT(periode_tahun, "-", periode_bulan)) as total')
             ->value('total') ?? 0);
 
         $totalWaterMonths = (int) ($tenant->waterReadings()
+            ->reorder()
             ->selectRaw('COUNT(DISTINCT CONCAT(periode_tahun, "-", periode_bulan)) as total')
             ->value('total') ?? 0);
 
