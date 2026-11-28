@@ -948,11 +948,166 @@ class BillingHubController extends Controller
             'folder_url'             => $driveService->getTargetFolderUrl(),
             'is_configured'          => $driveService->isApiConfigured(),
             'service_account_email'  => $cred['client_email'] ?? null,
+            'project_id'             => $cred['project_id'] ?? null,
         ]);
     }
 
     /**
-     * Auto Upload / Sinkronisasi Langsung ke Google Drive API
+     * Simpan Kredensial Service Account Google Drive dari Web Modal
+     */
+    public function saveGoogleDriveCredentials(Request $request, GoogleDriveBackupService $driveService)
+    {
+        if (! Auth::user()->isSuperAdmin()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Hanya Super Admin yang diizinkan mengatur kredensial Google Drive.',
+            ], 403);
+        }
+
+        $rawJson = null;
+        if ($request->hasFile('credentials_file')) {
+            $rawJson = file_get_contents($request->file('credentials_file')->getRealPath());
+        } elseif ($request->filled('credentials_text')) {
+            $rawJson = $request->input('credentials_text');
+        }
+
+        if (empty($rawJson)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Harap unggah file JSON atau tempel teks JSON Service Account Google Cloud.',
+            ], 422);
+        }
+
+        try {
+            $res = $driveService->saveServiceAccountJson($rawJson);
+            return response()->json($res);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+    }
+
+    /**
+     * Hapus Kredensial Google Drive
+     */
+    public function deleteGoogleDriveCredentials(GoogleDriveBackupService $driveService)
+    {
+        if (! Auth::user()->isSuperAdmin()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Hanya Super Admin yang diizinkan menghapus kredensial Google Drive.',
+            ], 403);
+        }
+
+        $driveService->deleteCredentials();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Kredensial Google Service Account berhasil dihapus.',
+        ]);
+    }
+
+    /**
+     * Step 1: Inisialisasi Sesi Backup Google Drive (Buat Folder Periode)
+     */
+    public function initGoogleDriveSync(Request $request, GoogleDriveBackupService $driveService)
+    {
+        if (! Auth::user()->isSuperAdmin()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Hanya Super Admin yang diizinkan melakukan sinkronisasi Google Drive.',
+            ], 403);
+        }
+
+        $year   = (int) $request->input('year', now()->year);
+        $month  = (int) $request->input('month', now()->month);
+        $lantai = $request->input('lantai');
+
+        try {
+            $result = $driveService->initDriveBackup($year, $month, $lantai);
+            return response()->json($result);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Step 2: Proses Batch Backup Google Drive (Anti Timeout)
+     */
+    public function processGoogleDriveBatch(Request $request, GoogleDriveBackupService $driveService)
+    {
+        if (! Auth::user()->isSuperAdmin()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Hanya Super Admin yang diizinkan melakukan sinkronisasi Google Drive.',
+            ], 403);
+        }
+
+        $year          = (int) $request->input('year', now()->year);
+        $month         = (int) $request->input('month', now()->month);
+        $monthFolderId = $request->input('month_folder_id');
+        $tenantIds     = (array) $request->input('tenant_ids', []);
+
+        if (empty($monthFolderId) || empty($tenantIds)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Parameter month_folder_id atau tenant_ids tidak boleh kosong.',
+            ], 422);
+        }
+
+        try {
+            $result = $driveService->processDriveBackupBatch($year, $month, $monthFolderId, $tenantIds);
+            return response()->json($result);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Step 3: Finalisasi Selesai Backup Google Drive (Upload Manifest CSV)
+     */
+    public function finishGoogleDriveSync(Request $request, GoogleDriveBackupService $driveService)
+    {
+        if (! Auth::user()->isSuperAdmin()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Hanya Super Admin yang diizinkan melakukan sinkronisasi Google Drive.',
+            ], 403);
+        }
+
+        $year          = (int) $request->input('year', now()->year);
+        $month         = (int) $request->input('month', now()->month);
+        $monthFolderId = $request->input('month_folder_id');
+        $lantai        = $request->input('lantai');
+
+        if (empty($monthFolderId)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Parameter month_folder_id tidak boleh kosong.',
+            ], 422);
+        }
+
+        try {
+            $result = $driveService->finishDriveBackup($year, $month, $monthFolderId, $lantai);
+            return response()->json($result);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Auto Upload / Sinkronisasi Langsung ke Google Drive API (Fallback Satu Kali Jalan)
      */
     public function syncGoogleDrive(Request $request, GoogleDriveBackupService $driveService)
     {
@@ -968,8 +1123,21 @@ class BillingHubController extends Controller
         $lantai = $request->input('lantai');
 
         try {
-            $result = $driveService->syncToGoogleDrive($year, $month, $lantai);
-            return response()->json($result);
+            $init = $driveService->initDriveBackup($year, $month, $lantai);
+            $chunks = array_chunk($init['tenant_ids'], 5);
+            $totalFiles = 0;
+            foreach ($chunks as $chunk) {
+                $batchRes = $driveService->processDriveBackupBatch($year, $month, $init['month_folder_id'], $chunk);
+                $totalFiles += $batchRes['files_count'] ?? 0;
+            }
+            $finish = $driveService->finishDriveBackup($year, $month, $init['month_folder_id'], $lantai);
+
+            return response()->json([
+                'success'        => true,
+                'message'        => "Berhasil mencadangkan {$init['total_units']} unit ({$totalFiles} berkas) ke Google Drive!",
+                'drive_url'      => $finish['drive_url'],
+                'uploaded_units' => $init['total_units'],
+            ]);
         } catch (\Throwable $e) {
             return response()->json([
                 'success' => false,

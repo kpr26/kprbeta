@@ -47,22 +47,32 @@ class GoogleDriveBackupService
     }
 
     /**
+     * Dapatkan path penyimpanan file JSON Service Account
+     */
+    public function getServiceAccountFilePath(): string
+    {
+        return config('services.google_drive.service_account_path') ?: storage_path('app/google-service-account.json');
+    }
+
+    /**
      * Dapatkan kredensial Service Account JSON
      */
     public function getServiceAccountCredentials(): ?array
     {
-        $jsonEnv = config('services.google_drive.service_account_json') ?: env('GOOGLE_SERVICE_ACCOUNT_JSON');
-        if (!empty($jsonEnv)) {
-            $data = json_decode($jsonEnv, true);
-            if (is_array($data) && isset($data['client_email'], $data['private_key'])) {
-                return $data;
+        $filePath = $this->getServiceAccountFilePath();
+        if (file_exists($filePath)) {
+            $content = @file_get_contents($filePath);
+            if (!empty($content)) {
+                $data = json_decode($content, true);
+                if (is_array($data) && isset($data['client_email'], $data['private_key'])) {
+                    return $data;
+                }
             }
         }
 
-        $filePath = config('services.google_drive.service_account_path') ?: storage_path('app/google-service-account.json');
-        if (file_exists($filePath)) {
-            $content = file_get_contents($filePath);
-            $data = json_decode($content, true);
+        $jsonEnv = config('services.google_drive.service_account_json') ?: env('GOOGLE_SERVICE_ACCOUNT_JSON');
+        if (!empty($jsonEnv)) {
+            $data = json_decode($jsonEnv, true);
             if (is_array($data) && isset($data['client_email'], $data['private_key'])) {
                 return $data;
             }
@@ -72,16 +82,93 @@ class GoogleDriveBackupService
     }
 
     /**
+     * Simpan Kredensial Service Account JSON dari form input web
+     */
+    public function saveServiceAccountJson(string $rawJson): array
+    {
+        $rawJson = trim($rawJson);
+        $data = json_decode($rawJson, true);
+
+        if (!is_array($data)) {
+            throw new \InvalidArgumentException('Format file/teks JSON tidak valid. Pastikan JSON lengkap dari Google Cloud Console.');
+        }
+
+        if (empty($data['client_email']) || empty($data['private_key'])) {
+            throw new \InvalidArgumentException('JSON harus memiliki kolom "client_email" dan "private_key".');
+        }
+
+        // Uji pembuatan access token dengan kunci ini
+        $testToken = $this->getAccessTokenForCredentials($data);
+        if (!$testToken) {
+            throw new \RuntimeException('Gagal melakukan autentikasi dengan Google Service Account. Periksa kembali kunci privat Anda.');
+        }
+
+        // Cek akses ke target folder Google Drive
+        $targetFolderId = $this->getTargetFolderId();
+        $folderCheck = $this->checkTargetFolderAccess($testToken, $targetFolderId);
+
+        // Simpan ke storage/app/google-service-account.json
+        $filePath = $this->getServiceAccountFilePath();
+        $dir = dirname($filePath);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+
+        file_put_contents($filePath, json_encode($data, JSON_PRETTY_PRINT));
+
+        return [
+            'success'               => true,
+            'client_email'          => $data['client_email'],
+            'project_id'            => $data['project_id'] ?? null,
+            'folder_accessible'     => $folderCheck['accessible'],
+            'folder_name'           => $folderCheck['name'] ?? null,
+            'can_add_children'      => $folderCheck['can_add_children'] ?? false,
+            'message'               => 'Kredensial Google Service Account berhasil disimpan!',
+            'target_folder_id'      => $targetFolderId,
+            'target_folder_url'     => $this->getTargetFolderUrl(),
+        ];
+    }
+
+    /**
+     * Hapus kredensial tersimpan
+     */
+    public function deleteCredentials(): bool
+    {
+        $filePath = $this->getServiceAccountFilePath();
+        if (file_exists($filePath)) {
+            return @unlink($filePath);
+        }
+        return true;
+    }
+
+    /**
+     * Periksa apakah target folder dapat diakses dan ditulis oleh token
+     */
+    public function checkTargetFolderAccess(string $token, string $folderId): array
+    {
+        $resp = Http::withToken($token)->get("https://www.googleapis.com/drive/v3/files/{$folderId}?fields=id,name,capabilities,trashed");
+
+        if (!$resp->successful()) {
+            return [
+                'accessible'       => false,
+                'can_add_children' => false,
+                'status_code'      => $resp->status(),
+                'error'            => $resp->json('error.message') ?? $resp->body(),
+            ];
+        }
+
+        $body = $resp->json();
+        $canAdd = (bool) ($body['capabilities']['canAddChildren'] ?? false);
+
+        return [
+            'accessible'       => true,
+            'name'             => $body['name'] ?? 'Target Folder',
+            'can_add_children' => $canAdd,
+        ];
+    }
+
+    /**
      * Buat file arsip ZIP siap unggah ke Google Drive.
-     * Struktur:
-     * Periode_[NamaBulan]_[Tahun]/
-     *   Unit_[NomorUnit]/
-     *     Bukti_Meteran_Unit_[NomorUnit]_[NamaBulan]_[Tahun].pdf
-     *     Foto_Listrik_Unit_[NomorUnit].jpg
-     *     Foto_Air_Unit_[NomorUnit].jpg
-     *     Foto_EV_Unit_[NomorUnit].jpg (jika ada)
-     *   MANIFEST_BACKUP_[Tahun]_[Bulan].csv
-     *   README_GOOGLE_DRIVE.txt
      */
     public function createGoogleDriveZipArchive(int $year, int $month, ?string $lantai = null): string
     {
@@ -254,6 +341,14 @@ class GoogleDriveBackupService
             return null;
         }
 
+        return $this->getAccessTokenForCredentials($cred);
+    }
+
+    /**
+     * Generate OAuth Access Token dari array credentials
+     */
+    public function getAccessTokenForCredentials(array $cred): ?string
+    {
         $now = time();
         $header = ['alg' => 'RS256', 'typ' => 'JWT'];
         $claim = [
@@ -289,19 +384,24 @@ class GoogleDriveBackupService
     }
 
     /**
-     * Sinkronisasi & Upload Otomatis ke Google Drive via Google Drive API
+     * Inisialisasi Sesi Backup Google Drive:
+     * Buat folder periode di Google Drive dan siapkan list unit ID untuk proses batch
      */
-    public function syncToGoogleDrive(int $year, int $month, ?string $lantai = null): array
+    public function initDriveBackup(int $year, int $month, ?string $lantai = null): array
     {
         $token = $this->getAccessToken();
         if (!$token) {
-            return [
-                'success' => false,
-                'message' => 'Kredensial Service Account Google Drive belum dikonfigurasi.',
-            ];
+            throw new \RuntimeException('Kredensial Service Account Google Drive belum dikonfigurasi.');
         }
 
         $targetFolderId = $this->getTargetFolderId();
+        $targetAccess = $this->checkTargetFolderAccess($token, $targetFolderId);
+
+        if (!$targetAccess['accessible']) {
+            $cred = $this->getServiceAccountCredentials();
+            $email = $cred['client_email'] ?? 'Service Account Anda';
+            throw new \RuntimeException("Target folder Google Drive belum dibagikan ke email: {$email}. Harap bagikan (Share) folder Google Drive (ID: {$targetFolderId}) ke email tersebut sebagai Editor.");
+        }
 
         $namaBulan = [
             1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
@@ -311,8 +411,138 @@ class GoogleDriveBackupService
 
         $monthFolderName = "Periode {$namaBulan} {$year}";
 
-        // 1. Cari atau buat folder bulan di dalam target folder Google Drive
+        // Cari atau buat folder bulan di target folder
         $monthFolderId = $this->findOrCreateDriveFolder($token, $monthFolderName, $targetFolderId);
+
+        $tenantQuery = Tenant::where('is_active', true);
+        if (!empty($lantai) && $lantai !== 'all') {
+            $tenantQuery->where('lantai', $lantai);
+        }
+        $tenants = $tenantQuery->orderByRaw('CAST(lantai AS UNSIGNED), lantai, nomor_unit')->get(['id', 'lantai', 'nomor_unit', 'nama_tenant']);
+
+        return [
+            'success'           => true,
+            'month_folder_id'   => $monthFolderId,
+            'month_folder_name' => $monthFolderName,
+            'drive_url'         => "https://drive.google.com/drive/folders/{$monthFolderId}",
+            'target_folder_url' => $this->getTargetFolderUrl(),
+            'total_units'       => $tenants->count(),
+            'tenant_ids'        => $tenants->pluck('id')->values()->all(),
+        ];
+    }
+
+    /**
+     * Proses Batch Backup Google Drive (misal per 3 - 5 unit per request agar anti-timeout)
+     */
+    public function processDriveBackupBatch(int $year, int $month, string $monthFolderId, array $tenantIds): array
+    {
+        $token = $this->getAccessToken();
+        if (!$token) {
+            throw new \RuntimeException('Kredensial Service Account Google Drive belum dikonfigurasi.');
+        }
+
+        $tenants = Tenant::whereIn('id', $tenantIds)->get();
+
+        $energyReadings = TenantEnergyReading::with('user')
+            ->whereIn('tenant_id', $tenantIds)
+            ->where('periode_tahun', $year)
+            ->where('periode_bulan', $month)
+            ->get()
+            ->groupBy('tenant_id');
+
+        $waterReadings = TenantWaterReading::with('user')
+            ->whereIn('tenant_id', $tenantIds)
+            ->where('periode_tahun', $year)
+            ->where('periode_bulan', $month)
+            ->get()
+            ->keyBy('tenant_id');
+
+        $namaBulan = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+        ][$month] ?? (string)$month;
+
+        $processed = [];
+        $filesCount = 0;
+
+        foreach ($tenants as $t) {
+            $tEnergies = $energyReadings->get($t->id, collect());
+            $regE = $tEnergies->firstWhere('meter_type', 'regular') ?? $tEnergies->where('meter_type', '!=', 'ev')->first() ?? $tEnergies->first();
+            $evE  = $tEnergies->firstWhere('meter_type', 'ev') ?? $tEnergies->firstWhere('meter_type', 'ev_charger');
+            $w    = $waterReadings->get($t->id);
+
+            // Buat folder unit di dalam folder bulan
+            $unitCode = trim(($t->lantai ? "{$t->lantai}-" : '') . $t->nomor_unit, '-');
+            $unitFolderName = "Unit {$unitCode}";
+            $unitFolderId = $this->findOrCreateDriveFolder($token, $unitFolderName, $monthFolderId);
+
+            // 1. Upload Lembar Bukti PDF Unit
+            $pdfData = $this->pdfService->generateUnitPdf($t, $year, $month, $regE, $evE, $w);
+            $safeUnitFile = preg_replace('/[^A-Za-z0-9_\-]/', '_', $unitCode);
+            $pdfName = "Bukti_Meteran_Unit_{$safeUnitFile}_{$namaBulan}_{$year}.pdf";
+            $this->uploadFileToDrive($token, $pdfName, 'application/pdf', $pdfData, $unitFolderId);
+            $filesCount++;
+
+            // 2. Upload Foto Listrik jika ada
+            if ($regE && $regE->foto_meter) {
+                $fotoPath = $this->resolveFilePath($regE->foto_meter);
+                if ($fotoPath && file_exists($fotoPath)) {
+                    $ext = pathinfo($fotoPath, PATHINFO_EXTENSION) ?: 'jpg';
+                    $mime = ($ext === 'png') ? 'image/png' : 'image/jpeg';
+                    $this->uploadFileToDrive($token, "Foto_Listrik_Unit_{$safeUnitFile}.{$ext}", $mime, file_get_contents($fotoPath), $unitFolderId);
+                    $filesCount++;
+                }
+            }
+
+            // 3. Upload Foto EV Charger jika ada
+            if ($t->has_ev_charger && $evE && $evE->foto_meter) {
+                $fotoPath = $this->resolveFilePath($evE->foto_meter);
+                if ($fotoPath && file_exists($fotoPath)) {
+                    $ext = pathinfo($fotoPath, PATHINFO_EXTENSION) ?: 'jpg';
+                    $mime = ($ext === 'png') ? 'image/png' : 'image/jpeg';
+                    $this->uploadFileToDrive($token, "Foto_EV_Unit_{$safeUnitFile}.{$ext}", $mime, file_get_contents($fotoPath), $unitFolderId);
+                    $filesCount++;
+                }
+            }
+
+            // 4. Upload Foto Water Meter jika ada
+            if ($w && $w->foto_meter) {
+                $fotoPath = $this->resolveFilePath($w->foto_meter);
+                if ($fotoPath && file_exists($fotoPath)) {
+                    $ext = pathinfo($fotoPath, PATHINFO_EXTENSION) ?: 'jpg';
+                    $mime = ($ext === 'png') ? 'image/png' : 'image/jpeg';
+                    $this->uploadFileToDrive($token, "Foto_Water_Meter_Unit_{$safeUnitFile}.{$ext}", $mime, file_get_contents($fotoPath), $unitFolderId);
+                    $filesCount++;
+                }
+            }
+
+            $processed[] = $t->unit_label;
+        }
+
+        return [
+            'success'         => true,
+            'processed_count' => count($processed),
+            'files_count'     => $filesCount,
+            'units'           => $processed,
+        ];
+    }
+
+    /**
+     * Selesaikan Backup Google Drive: Upload Rekap Manifest CSV & README
+     */
+    public function finishDriveBackup(int $year, int $month, string $monthFolderId, ?string $lantai = null): array
+    {
+        $token = $this->getAccessToken();
+        if (!$token) {
+            throw new \RuntimeException('Kredensial Service Account Google Drive belum dikonfigurasi.');
+        }
+
+        $namaBulan = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+        ][$month] ?? (string)$month;
 
         $tenantQuery = Tenant::where('is_active', true);
         if (!empty($lantai) && $lantai !== 'all') {
@@ -332,70 +562,49 @@ class GoogleDriveBackupService
             ->get()
             ->keyBy('tenant_id');
 
-        $uploadedUnits = 0;
-        $totalFiles = 0;
+        $manifestRows = [];
+        $manifestRows[] = [
+            'No', 'Lantai', 'Nomor Unit', 'Nama Tenant', 'No Seri Listrik',
+            'Stand Akhir Listrik', 'Pemakaian Listrik', 'No Seri Air',
+            'Stand Akhir Air', 'Pemakaian Air', 'Petugas', 'Tanggal',
+        ];
 
+        $no = 1;
         foreach ($tenants as $t) {
             $tEnergies = $energyReadings->get($t->id, collect());
             $regE = $tEnergies->firstWhere('meter_type', 'regular') ?? $tEnergies->where('meter_type', '!=', 'ev')->first() ?? $tEnergies->first();
-            $evE  = $tEnergies->firstWhere('meter_type', 'ev') ?? $tEnergies->firstWhere('meter_type', 'ev_charger');
             $w    = $waterReadings->get($t->id);
 
-            // Buat folder unit di dalam folder bulan
-            $unitCode = trim(($t->lantai ? "{$t->lantai}-" : '') . $t->nomor_unit, '-');
-            $unitFolderName = "Unit {$unitCode}";
-            $unitFolderId = $this->findOrCreateDriveFolder($token, $unitFolderName, $monthFolderId);
-
-            // 1. Upload Lembar Bukti PDF Unit
-            $pdfData = $this->pdfService->generateUnitPdf($t, $year, $month, $regE, $evE, $w);
-            $safeUnitFile = preg_replace('/[^A-Za-z0-9_\-]/', '_', $unitCode);
-            $pdfName = "Bukti_Meteran_Unit_{$safeUnitFile}_{$namaBulan}_{$year}.pdf";
-            $this->uploadFileToDrive($token, $pdfName, 'application/pdf', $pdfData, $unitFolderId);
-            $totalFiles++;
-
-            // 2. Upload Foto Listrik jika ada
-            if ($regE && $regE->foto_meter) {
-                $fotoPath = $this->resolveFilePath($regE->foto_meter);
-                if ($fotoPath && file_exists($fotoPath)) {
-                    $ext = pathinfo($fotoPath, PATHINFO_EXTENSION) ?: 'jpg';
-                    $mime = ($ext === 'png') ? 'image/png' : 'image/jpeg';
-                    $this->uploadFileToDrive($token, "Foto_Listrik_Unit_{$t->nomor_unit}.{$ext}", $mime, file_get_contents($fotoPath), $unitFolderId);
-                    $totalFiles++;
-                }
-            }
-
-            // 3. Upload Foto EV Charger jika ada
-            if ($t->has_ev_charger && $evE && $evE->foto_meter) {
-                $fotoPath = $this->resolveFilePath($evE->foto_meter);
-                if ($fotoPath && file_exists($fotoPath)) {
-                    $ext = pathinfo($fotoPath, PATHINFO_EXTENSION) ?: 'jpg';
-                    $mime = ($ext === 'png') ? 'image/png' : 'image/jpeg';
-                    $this->uploadFileToDrive($token, "Foto_EV_Unit_{$t->nomor_unit}.{$ext}", $mime, file_get_contents($fotoPath), $unitFolderId);
-                    $totalFiles++;
-                }
-            }
-
-            // 4. Upload Foto Water Meter jika ada
-            if ($w && $w->foto_meter) {
-                $fotoPath = $this->resolveFilePath($w->foto_meter);
-                if ($fotoPath && file_exists($fotoPath)) {
-                    $ext = pathinfo($fotoPath, PATHINFO_EXTENSION) ?: 'jpg';
-                    $mime = ($ext === 'png') ? 'image/png' : 'image/jpeg';
-                    $this->uploadFileToDrive($token, "Foto_Water_Meter_Unit_{$t->nomor_unit}.{$ext}", $mime, file_get_contents($fotoPath), $unitFolderId);
-                    $totalFiles++;
-                }
-            }
-
-            $uploadedUnits++;
+            $manifestRows[] = [
+                $no++,
+                $t->lantai,
+                $t->nomor_unit,
+                $t->nama_tenant,
+                $t->nomor_meter_listrik ?: '-',
+                $regE ? $regE->stand_akhir : '-',
+                $regE ? $regE->pemakaian : '-',
+                $t->nomor_meter_air ?: '-',
+                $w ? $w->stand_akhir : '-',
+                $w ? $w->pemakaian : '-',
+                $regE?->user?->name ?? $w?->user?->name ?? '-',
+                $regE?->tanggal_catat?->format('d/m/Y') ?? $w?->tanggal_catat?->format('d/m/Y') ?? '-',
+            ];
         }
 
+        $csvBuffer = fopen('php://temp', 'r+');
+        foreach ($manifestRows as $row) {
+            fputcsv($csvBuffer, $row);
+        }
+        rewind($csvBuffer);
+        $manifestContent = stream_get_contents($csvBuffer);
+        fclose($csvBuffer);
+
+        $this->uploadFileToDrive($token, "MANIFEST_REKAP_{$namaBulan}_{$year}.csv", 'text/csv', $manifestContent, $monthFolderId);
+
         return [
-            'success'        => true,
-            'message'        => "Berhasil mencadangkan {$uploadedUnits} unit ({$totalFiles} file) ke Google Drive!",
-            'month_folder_id'=> $monthFolderId,
-            'drive_url'      => "https://drive.google.com/drive/folders/{$monthFolderId}",
-            'uploaded_units' => $uploadedUnits,
-            'total_files'    => $totalFiles,
+            'success'   => true,
+            'message'   => "Seluruh bukti foto dan PDF meteran {$tenants->count()} unit berhasil dicadangkan ke Google Drive!",
+            'drive_url' => "https://drive.google.com/drive/folders/{$monthFolderId}",
         ];
     }
 

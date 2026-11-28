@@ -287,14 +287,14 @@
 <!-- ========================================================================= -->
 <!-- MODAL: BACKUP FOTO METERAN KE GOOGLE DRIVE                                -->
 <!-- ========================================================================= -->
-<div id="gdriveBackupModal" class="gdrive-modal-backdrop" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,0.75); backdrop-filter:blur(4px); align-items:center; justify-content:center; padding:16px;">
-    <div class="gdrive-modal-dialog" style="background:var(--bg-card, #1e293b); border:1px solid var(--border-color, #334155); border-radius:12px; width:100%; max-width:720px; max-height:90vh; overflow-y:auto; box-shadow:0 25px 50px -12px rgba(0,0,0,0.6); display:flex; flex-direction:column;">
+<div id="gdriveBackupModal" class="gdrive-modal-backdrop" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,0.78); backdrop-filter:blur(5px); align-items:center; justify-content:center; padding:16px;">
+    <div class="gdrive-modal-dialog" style="background:var(--bg-card, #1e293b); border:1px solid var(--border-color, #334155); border-radius:12px; width:100%; max-width:760px; max-height:92vh; overflow-y:auto; box-shadow:0 25px 50px -12px rgba(0,0,0,0.65); display:flex; flex-direction:column;">
         
         <!-- Modal Header -->
         <div style="display:flex; justify-content:space-between; align-items:center; padding:18px 24px; border-bottom:1px solid var(--border-color, #334155);">
-            <div style="display:flex; align-items:center; gap:10px;">
-                <div style="background:rgba(16,185,129,0.15); padding:8px; border-radius:8px; display:flex; align-items:center; justify-content:center;">
-                    <svg width="24" height="24" viewBox="0 0 87.3 78" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <div style="display:flex; align-items:center; gap:12px;">
+                <div style="background:rgba(16,185,129,0.15); padding:10px; border-radius:10px; display:flex; align-items:center; justify-content:center;">
+                    <svg width="26" height="26" viewBox="0 0 87.3 78" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8H0c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/>
                         <path d="M43.65 25 29.9 1.2c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44A8.9 8.9 0 0 0 0 53h27.5z" fill="#00ac47"/>
                         <path d="M73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5H59.8l5.85 10.15 7.9 13.65z" fill="#ea4335"/>
@@ -304,11 +304,11 @@
                     </svg>
                 </div>
                 <div>
-                    <h3 style="margin:0; font-size:1.15rem; font-weight:800; color:var(--text-primary, #f8fafc);">
+                    <h3 style="margin:0; font-size:1.18rem; font-weight:800; color:var(--text-primary, #f8fafc);">
                         Backup Foto Meteran ke Google Drive
                     </h3>
-                    <p style="margin:2px 0 0 0; font-size:0.78rem; color:var(--text-muted, #94a3b8);">
-                        Arsip Bukti Fisik Meteran Listrik &amp; Air Periode <strong>{{ $namaBulan }} {{ $year }}</strong>
+                    <p style="margin:3px 0 0 0; font-size:0.78rem; color:var(--text-muted, #94a3b8);">
+                        Sinkronisasi Otomatis Bukti Fisik Meteran Listrik &amp; Air Periode <strong>{{ $namaBulan }} {{ $year }}</strong>
                     </p>
                 </div>
             </div>
@@ -319,97 +319,133 @@
         <div style="padding:20px 24px; display:flex; flex-direction:column; gap:16px;">
 
             <!-- Target Folder Google Drive Banner -->
-            <div style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.3); border-radius:8px; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+            <div style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.3); border-radius:8px; padding:14px 18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
                 <div>
                     <div style="font-size:0.72rem; font-weight:700; color:#34d399; text-transform:uppercase; letter-spacing:0.5px;">
                         Target Folder Google Drive
                     </div>
-                    <div style="font-size:0.88rem; font-weight:700; color:var(--text-primary, #f8fafc); margin-top:2px; word-break:break-all;">
-                        ID: <code style="background:rgba(0,0,0,0.3); padding:2px 6px; border-radius:4px; color:#6ee7b7; font-family:monospace;">1_T4ZVqeet6BXal7w_5dNBKfwwgPF6MeS</code>
+                    <div style="font-size:0.88rem; font-weight:700; color:var(--text-primary, #f8fafc); margin-top:2px;">
+                        ID Folder: <code style="background:rgba(0,0,0,0.3); padding:3px 8px; border-radius:4px; color:#6ee7b7; font-family:monospace; font-size:0.85rem;">1_T4ZVqeet6BXal7w_5dNBKfwwgPF6MeS</code>
                     </div>
                 </div>
-                <a href="https://drive.google.com/drive/folders/1_T4ZVqeet6BXal7w_5dNBKfwwgPF6MeS?usp=drive_link" target="_blank" class="btn btn-sm" style="background:#10b981; color:#ffffff; font-weight:700; border:none; display:inline-flex; align-items:center; gap:5px; text-decoration:none;">
+                <a href="https://drive.google.com/drive/folders/1_T4ZVqeet6BXal7w_5dNBKfwwgPF6MeS?usp=drive_link" target="_blank" class="btn btn-sm" style="background:#10b981; color:#ffffff; font-weight:700; border:none; display:inline-flex; align-items:center; gap:6px; text-decoration:none; padding:7px 14px;">
                     🔗 Buka Folder Google Drive &rarr;
                 </a>
             </div>
 
-            <!-- Format & Susunan File Info Box -->
-            <div style="background:var(--bg-main, #0f172a); border:1px solid var(--border-color, #334155); border-radius:8px; padding:16px;">
-                <div style="font-size:0.8rem; font-weight:700; color:#38bdf8; margin-bottom:6px; display:flex; align-items:center; gap:6px;">
-                    <span>📂</span> Format Arsip Tersusun per Unit dalam 1 Folder Bulan
+            <!-- Status Koneksi Google Drive API -->
+            <div id="gdriveStatusBox" style="border-radius:8px; padding:14px 16px; font-size:0.82rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:rgba(0,0,0,0.25); border:1px solid var(--border-color, #334155);">
+                <div id="gdriveStatusText" style="display:flex; align-items:center; gap:8px;">
+                    <span style="font-size:1.1rem;">⏳</span> Memeriksa status koneksi Google Drive...
                 </div>
-                <p style="font-size:0.78rem; color:var(--text-secondary, #cbd5e1); margin:0 0 10px 0; line-height:1.45;">
-                    Semua berkas dibackup dalam <strong>1 folder periode</strong> (<code>Periode_{{ $namaBulan }}_{{ $year }}</code>). Di dalamnya setiap unit memiliki folder tersendiri yang berisi <strong>lembar bukti berformat PDF resmi</strong> (foto fisik, angka stand, pemakaian, tanda tangan) serta <strong>file foto fisik asli</strong> meteran listrik dan air.
+                <div id="gdriveStatusActions" style="display:flex; gap:8px;"></div>
+            </div>
+
+            <!-- Form Hubungkan Kredensial Service Account (Tampil jika belum terhubung atau saat ingin ganti) -->
+            <div id="gdriveSetupCard" style="display:none; background:rgba(30, 41, 59, 0.7); border:1px solid #3b82f6; border-radius:8px; padding:16px;">
+                <div style="font-size:0.88rem; font-weight:700; color:#60a5fa; margin-bottom:8px; display:flex; align-items:center; gap:6px;">
+                    <span>🔑</span> Hubungkan Kredensial Google Service Account
+                </div>
+                <p style="font-size:0.77rem; color:var(--text-secondary, #cbd5e1); margin:0 0 12px 0; line-height:1.5;">
+                    Agar server dapat membuat folder dan mengunggah berkas secara otomatis ke Google Drive, masukkan file kunci JSON dari Google Cloud Console:
                 </p>
 
-                <!-- Folder Tree Simulation -->
-                <div style="background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.08); border-radius:6px; padding:12px 14px; font-family:monospace; font-size:0.75rem; color:#94a3b8; line-height:1.6;">
-                    <div style="color:#facc15; font-weight:700;">📁 Periode_{{ $namaBulan }}_{{ $year }}/</div>
-                    <div style="padding-left:16px;">
-                        <span style="color:#60a5fa;">├── 📂 Unit_12_A1/</span><br>
-                        <span style="padding-left:16px; color:#f87171;">│   ├── 📄 Bukti_Meteran_Unit_12_A1_{{ $namaBulan }}_{{ $year }}.pdf</span> <span style="color:#64748b;">(Format Lembar Bukti PDF)</span><br>
-                        <span style="padding-left:16px; color:#34d399;">│   ├── 🖼️ Foto_Listrik_Unit_12_A1.jpg</span><br>
-                        <span style="padding-left:16px; color:#38bdf8;">│   └── 🖼️ Foto_Water_Meter_Unit_12_A1.jpg</span><br>
-                        <span style="color:#60a5fa;">├── 📂 Unit_15_A1/</span><br>
-                        <span style="padding-left:16px; color:#f87171;">│   ├── 📄 Bukti_Meteran_Unit_15_A1_{{ $namaBulan }}_{{ $year }}.pdf</span><br>
-                        <span style="padding-left:16px; color:#34d399;">│   └── ...</span><br>
-                        <span style="color:#cbd5e1;">└── 📄 MANIFEST_REKAP_{{ $namaBulan }}_{{ $year }}.csv</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Pilihan Aksi Backup -->
-            <div style="display:grid; grid-template-columns:1fr; gap:12px;">
-                <!-- Opsi 1: Download Paket Siap Upload ke Google Drive -->
-                <div style="border:1px solid rgba(16,185,129,0.3); background:rgba(16,185,129,0.04); border-radius:8px; padding:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <!-- Input File JSON atau Textarea -->
+                <div style="display:flex; flex-direction:column; gap:10px;">
                     <div>
-                        <div style="font-size:0.92rem; font-weight:700; color:var(--text-primary, #f8fafc);">
-                            📦 Unduh Paket ZIP Arsip Google Drive
-                        </div>
-                        <div style="font-size:0.75rem; color:var(--text-muted, #94a3b8); margin-top:2px;">
-                            Unduh 1 file ZIP yang siap diekstrak atau diunggah langsung ke link Google Drive di atas.
-                        </div>
+                        <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted, #94a3b8); display:block; margin-bottom:4px;">
+                            Pilihan 1: Unggah File Kunci JSON (.json)
+                        </label>
+                        <input type="file" id="gdriveFileJson" accept=".json" class="form-control" style="font-size:0.8rem; padding:6px 10px;">
                     </div>
-                    <a href="{{ route('billing.photos.gdrive-zip', ['year' => $year, 'month' => $month, 'lantai' => $lantai]) }}" class="btn btn-primary" style="background:linear-gradient(135deg, #10b981, #059669); border:none; font-weight:700; padding:8px 16px; text-decoration:none;">
-                        ⬇️ Unduh ZIP Google Drive (.zip)
-                    </a>
-                </div>
 
-                <!-- Opsi 2: Upload Otomatis via Google Drive API -->
-                <div style="border:1px solid var(--border-color, #334155); background:var(--bg-card); border-radius:8px; padding:16px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-                        <div>
-                            <div style="font-size:0.92rem; font-weight:700; color:var(--text-primary, #f8fafc); display:flex; align-items:center; gap:6px;">
-                                <span>🚀</span> Sinkronisasi Otomatis Google Drive API
-                            </div>
-                            <div style="font-size:0.75rem; color:var(--text-muted, #94a3b8); margin-top:2px;">
-                                Server akan membuat folder periode dan mengunggah seluruh PDF &amp; foto per unit langsung ke Google Drive.
-                            </div>
-                        </div>
-                        <button type="button" id="btnSyncGdrive" onclick="syncToGoogleDrive()" class="btn btn-sm" style="background:#2563eb; color:#ffffff; font-weight:700; border:none; padding:8px 16px; cursor:pointer;">
-                            Mulai Upload Otomatis &rarr;
+                    <div style="text-align:center; font-size:0.72rem; color:var(--text-muted, #94a3b8); font-weight:600;">
+                        — ATAU —
+                    </div>
+
+                    <div>
+                        <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted, #94a3b8); display:block; margin-bottom:4px;">
+                            Pilihan 2: Tempel Isi Teks JSON
+                        </label>
+                        <textarea id="gdriveTextJson" rows="3" placeholder='{"type": "service_account", "project_id": "...", "private_key": "...", "client_email": "..."}' style="width:100%; font-family:monospace; font-size:0.72rem; background:rgba(0,0,0,0.3); border:1px solid var(--border-color, #334155); color:var(--text-primary, #f8fafc); border-radius:6px; padding:8px; box-sizing:border-box;"></textarea>
+                    </div>
+
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px;">
+                        <span style="font-size:0.72rem; color:#94a3b8;">
+                            Pastikan folder target sudah di-<strong>Share</strong> ke email Service Account dengan peran <strong>Editor</strong>.
+                        </span>
+                        <button type="button" id="btnSaveGdriveCreds" onclick="saveGoogleDriveCredentials()" class="btn btn-sm btn-primary" style="font-weight:700; padding:6px 14px;">
+                            💾 Simpan &amp; Hubungkan
                         </button>
                     </div>
-
-                    <!-- Progress & Status Box -->
-                    <div id="gdriveSyncStatus" style="display:none; margin-top:12px; padding:12px; border-radius:6px; font-size:0.8rem;"></div>
                 </div>
+
+                <div id="gdriveSaveAlert" style="display:none; margin-top:10px; padding:10px; border-radius:6px; font-size:0.78rem;"></div>
             </div>
 
-            <!-- Petunjuk Pengaturan Google Service Account (Accordion) -->
-            <details style="background:rgba(255,255,255,0.03); border:1px solid var(--border-color, #334155); border-radius:6px; padding:10px 14px; font-size:0.78rem;">
+            <!-- Kartu Backup Otomatis (Anti-Timeout Progressive Sync) -->
+            <div id="gdriveSyncCard" style="background:var(--bg-main, #0f172a); border:1px solid var(--border-color, #334155); border-radius:8px; padding:18px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                    <div>
+                        <div style="font-size:0.95rem; font-weight:800; color:var(--text-primary, #f8fafc); display:flex; align-items:center; gap:7px;">
+                            <span>🚀</span> Backup Otomatis ke Google Drive
+                        </div>
+                        <div style="font-size:0.78rem; color:var(--text-muted, #94a3b8); margin-top:3px;">
+                            Membuat folder <strong>Periode {{ $namaBulan }} {{ $year }}</strong>, menyusun subfolder per unit, serta mengunggah PDF bukti meteran dan foto fisik.
+                        </div>
+                    </div>
+                    <button type="button" id="btnStartAutoSync" onclick="startAutomaticDriveSync()" class="btn btn-primary" style="background:linear-gradient(135deg, #2563eb, #1d4ed8); font-weight:700; padding:9px 18px; border:none; box-shadow:0 2px 10px rgba(37,99,235,0.35); cursor:pointer;">
+                        Mulai Backup Otomatis &rarr;
+                    </button>
+                </div>
+
+                <!-- Progress Bar & Log Section -->
+                <div id="gdriveProgressContainer" style="display:none; margin-top:16px;">
+                    <div style="display:flex; justify-content:space-between; font-size:0.78rem; font-weight:700; margin-bottom:6px;">
+                        <span id="gdriveProgressTitle" style="color:#38bdf8;">Menyiapkan folder Google Drive...</span>
+                        <span id="gdriveProgressPercent" style="color:#f8fafc; font-family:monospace;">0%</span>
+                    </div>
+
+                    <div style="background:rgba(255,255,255,0.1); border-radius:10px; height:12px; overflow:hidden; position:relative;">
+                        <div id="gdriveProgressBar" style="width:0%; height:100%; background:linear-gradient(90deg, #38bdf8, #10b981); border-radius:10px; transition:width 0.3s ease;"></div>
+                    </div>
+
+                    <div id="gdriveProgressDetail" style="margin-top:8px; font-size:0.75rem; color:var(--text-muted, #94a3b8); font-family:monospace;">
+                        Menunggu proses dimulai...
+                    </div>
+                </div>
+
+                <!-- Hasil Akhir Sukses / Error Box -->
+                <div id="gdriveResultBox" style="display:none; margin-top:14px; padding:14px; border-radius:8px; font-size:0.82rem;"></div>
+            </div>
+
+            <!-- Opsi Alternatif: Unduh Paket ZIP Siap Upload -->
+            <div style="background:rgba(255,255,255,0.02); border:1px solid var(--border-color, #334155); border-radius:8px; padding:14px 18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <div style="font-size:0.88rem; font-weight:700; color:var(--text-primary, #f8fafc);">
+                        📦 Unduh Paket ZIP Arsip Google Drive (Alternatif Cepat)
+                    </div>
+                    <div style="font-size:0.75rem; color:var(--text-muted, #94a3b8); margin-top:2px;">
+                        Unduh 1 file ZIP yang di dalamnya sudah tersusun 1 folder bulan dengan subfolder per unit dan file PDF.
+                    </div>
+                </div>
+                <a href="{{ route('billing.photos.gdrive-zip', ['year' => $year, 'month' => $month, 'lantai' => $lantai]) }}" class="btn btn-sm btn-outline" style="font-weight:700; padding:6px 14px; text-decoration:none;">
+                    ⬇️ Unduh File ZIP (.zip)
+                </a>
+            </div>
+
+            <!-- Petunjuk Langkah Pembuatan Service Account Google Cloud -->
+            <details style="background:rgba(0,0,0,0.2); border:1px solid var(--border-color, #334155); border-radius:8px; padding:12px 16px; font-size:0.78rem;">
                 <summary style="cursor:pointer; font-weight:700; color:var(--text-secondary, #cbd5e1);">
-                    ⚙️ Informasi &amp; Panduan Service Account Google Drive
+                    📘 Panduan 3 Menit: Cara Membuat Service Account Google Cloud
                 </summary>
-                <div style="margin-top:10px; color:var(--text-muted, #94a3b8); line-height:1.5;">
-                    <p style="margin:0 0 8px 0;">
-                        Untuk menggunakan <strong>Upload Otomatis dari Server</strong>:
-                    </p>
-                    <ol style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:4px;">
-                        <li>Buka <strong>Google Cloud Console</strong> &gt; aktifkan <strong>Google Drive API</strong> &gt; buat <strong>Service Account</strong>.</li>
-                        <li>Bagikan (Share) folder Google Drive target (<code>1_T4ZVqeet6BXal7w_5dNBKfwwgPF6MeS</code>) ke email Service Account tersebut dengan peran <strong>Editor</strong>.</li>
-                        <li>Simpan file kunci JSON Service Account di server pada folder <code>storage/app/google-service-account.json</code> atau set di <code>.env</code> variabel <code>GOOGLE_SERVICE_ACCOUNT_JSON</code>.</li>
-                        <li><em>Catatan:</em> Bila belum mengatur Service Account, Anda dapat menggunakan tombol <strong>Unduh Paket ZIP Google Drive</strong> di atas dan langsung mengunggahnya ke Google Drive dengan mudah.</li>
+                <div style="margin-top:10px; color:var(--text-muted, #94a3b8); line-height:1.55;">
+                    <ol style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:6px;">
+                        <li>Buka <a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" style="color:#60a5fa; text-decoration:underline;">Google Cloud Console &gt; Google Drive API</a> dan klik <strong>ENABLE (Aktifkan)</strong>.</li>
+                        <li>Buka menu <a href="https://console.cloud.google.com/iam-admin/serviceaccounts" target="_blank" style="color:#60a5fa; text-decoration:underline;">IAM &amp; Admin &gt; Service Accounts</a>, klik <strong>Create Service Account</strong>, beri nama misalnya <code>kpr-drive-backup</code>, lalu klik Done.</li>
+                        <li>Klik akun yang baru dibuat, masuk ke tab <strong>KEYS (KUNCI)</strong> &gt; klik <strong>Add Key</strong> &gt; pilih <strong>Create New Key (JSON)</strong>. File kunci <code>.json</code> akan otomatis terunduh ke komputer Anda.</li>
+                        <li>Buka link <a href="https://drive.google.com/drive/folders/1_T4ZVqeet6BXal7w_5dNBKfwwgPF6MeS?usp=drive_link" target="_blank" style="color:#34d399; text-decoration:underline;">Folder Google Drive Target</a> &gt; klik <strong>Bagikan / Share</strong> &gt; masukkan alamat email Service Account tersebut sebagai <strong>Editor</strong>.</li>
+                        <li>Unggah file JSON tersebut pada form di atas &gt; Klik <strong>Simpan &amp; Hubungkan</strong> &gt; Selesai!</li>
                     </ol>
                 </div>
             </details>
@@ -438,12 +474,16 @@
         });
     }
 
-    // Modal Google Drive
+    let isGdriveConfigured = false;
+    let gdriveServiceEmail = null;
+
+    // Buka Modal & Cek Status Kredensial
     function openGoogleDriveModal() {
         const modal = document.getElementById('gdriveBackupModal');
         if (modal) {
             modal.style.display = 'flex';
             document.body.style.overflow = 'hidden';
+            checkGoogleDriveStatus();
         }
     }
 
@@ -455,7 +495,7 @@
         }
     }
 
-    // Close modal on click outside dialog
+    // Tutup jika klik backdrop
     document.addEventListener('click', function(e) {
         const modal = document.getElementById('gdriveBackupModal');
         if (modal && e.target === modal) {
@@ -463,70 +503,337 @@
         }
     });
 
-    // Close on ESC
     document.addEventListener('keydown', function(e) {
         if (e.key === 'Escape') {
             closeGoogleDriveModal();
         }
     });
 
-    // Trigger Sinkronisasi Google Drive via AJAX
-    function syncToGoogleDrive() {
-        const btn = document.getElementById('btnSyncGdrive');
-        const statusBox = document.getElementById('gdriveSyncStatus');
-        if (!btn || !statusBox) return;
+    // Cek Status Koneksi Google Drive
+    function checkGoogleDriveStatus() {
+        const statusBox = document.getElementById('gdriveStatusBox');
+        const statusText = document.getElementById('gdriveStatusText');
+        const statusActions = document.getElementById('gdriveStatusActions');
+        const setupCard = document.getElementById('gdriveSetupCard');
+        const btnStartSync = document.getElementById('btnStartAutoSync');
+
+        fetch('{{ route("billing.photos.gdrive-status") }}')
+            .then(res => res.json())
+            .then(data => {
+                isGdriveConfigured = !!data.is_configured;
+                gdriveServiceEmail = data.service_account_email;
+
+                if (isGdriveConfigured && gdriveServiceEmail) {
+                    statusBox.style.background = 'rgba(16, 185, 129, 0.1)';
+                    statusBox.style.border = '1px solid rgba(16, 185, 129, 0.35)';
+                    statusText.innerHTML = '<span style="color:#34d399; font-weight:700; font-size:1.05rem;">✅ Terhubung:</span>' +
+                        '<span style="color:var(--text-primary); margin-left:4px;">Google Service Account (' + gdriveServiceEmail + ')</span>';
+                    
+                    statusActions.innerHTML = '<button type="button" onclick="toggleSetupCard(true)" class="btn btn-sm btn-outline" style="font-size:0.75rem; padding:4px 10px;">Ganti Kredensial</button>' +
+                        '<button type="button" onclick="deleteGoogleDriveCredentials()" class="btn btn-sm" style="font-size:0.75rem; padding:4px 10px; color:#f87171; border-color:rgba(239,68,68,0.3);">Hapus</button>';
+                    
+                    setupCard.style.display = 'none';
+                    btnStartSync.disabled = false;
+                } else {
+                    statusBox.style.background = 'rgba(234, 179, 8, 0.1)';
+                    statusBox.style.border = '1px solid rgba(234, 179, 8, 0.35)';
+                    statusText.innerHTML = '<span style="color:#facc15; font-weight:700; font-size:1.05rem;">⚠️ Belum Terhubung:</span>' +
+                        '<span style="color:var(--text-secondary); margin-left:4px;">Kredensial Service Account belum dikonfigurasi.</span>';
+                    
+                    statusActions.innerHTML = '<button type="button" onclick="toggleSetupCard(true)" class="btn btn-sm btn-primary" style="font-size:0.75rem; padding:4px 12px; font-weight:700;">Hubungkan Sekarang &rarr;</button>';
+                    
+                    setupCard.style.display = 'block';
+                    btnStartSync.disabled = true;
+                }
+            })
+            .catch(err => {
+                statusText.innerHTML = '<span style="color:#f87171;">Gagal memeriksa status Google Drive: ' + err.message + '</span>';
+            });
+    }
+
+    function toggleSetupCard(show) {
+        const setupCard = document.getElementById('gdriveSetupCard');
+        if (setupCard) {
+            setupCard.style.display = (show !== undefined ? show : (setupCard.style.display === 'none')) ? 'block' : 'none';
+        }
+    }
+
+    // Simpan Kredensial JSON
+    function saveGoogleDriveCredentials() {
+        const btn = document.getElementById('btnSaveGdriveCreds');
+        const fileInput = document.getElementById('gdriveFileJson');
+        const textArea = document.getElementById('gdriveTextJson');
+        const alertBox = document.getElementById('gdriveSaveAlert');
 
         btn.disabled = true;
-        btn.innerHTML = '⏳ Menghubungkan ke Google Drive...';
-        statusBox.style.display = 'block';
-        statusBox.style.background = 'rgba(56, 189, 248, 0.1)';
-        statusBox.style.border = '1px solid rgba(56, 189, 248, 0.3)';
-        statusBox.style.color = '#38bdf8';
-        statusBox.innerHTML = 'Sedang menyiapkan dokumen PDF dan foto per unit untuk diunggah ke Google Drive... Mohon tunggu.';
+        btn.innerHTML = '⏳ Memvalidasi...';
+        alertBox.style.display = 'none';
 
-        const payload = {
-            _token: '{{ csrf_token() }}',
-            year: '{{ $year }}',
-            month: '{{ $month }}',
-            lantai: '{{ $lantai }}'
-        };
+        const formData = new FormData();
+        formData.append('_token', '{{ csrf_token() }}');
 
-        fetch('{{ route("billing.photos.gdrive-sync") }}', {
+        if (fileInput.files.length > 0) {
+            formData.append('credentials_file', fileInput.files[0]);
+        } else if (textArea.value.trim().length > 0) {
+            formData.append('credentials_text', textArea.value.trim());
+        } else {
+            btn.disabled = false;
+            btn.innerHTML = '💾 Simpan & Hubungkan';
+            alertBox.style.display = 'block';
+            alertBox.style.background = 'rgba(239, 68, 68, 0.15)';
+            alertBox.style.border = '1px solid #ef4444';
+            alertBox.style.color = '#f87171';
+            alertBox.innerHTML = 'Pilih file JSON atau tempel teks JSON terlebih dahulu.';
+            return;
+        }
+
+        fetch('{{ route("billing.photos.gdrive-credentials") }}', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': '{{ csrf_token() }}'
-            },
-            body: JSON.stringify(payload)
+            body: formData
         })
         .then(res => res.json())
         .then(data => {
             btn.disabled = false;
-            btn.innerHTML = 'Mulai Upload Otomatis &rarr;';
+            btn.innerHTML = '💾 Simpan & Hubungkan';
+            alertBox.style.display = 'block';
+
             if (data.success) {
-                statusBox.style.background = 'rgba(16, 185, 129, 0.15)';
-                statusBox.style.border = '1px solid #10b981';
-                statusBox.style.color = '#34d399';
-                statusBox.innerHTML = '<strong>✅ Berhasil!</strong> ' + (data.message || 'File berhasil diunggah.') +
-                    (data.drive_url ? '<br><a href="' + data.drive_url + '" target="_blank" style="color:#6ee7b7; font-weight:700; text-decoration:underline; display:inline-block; margin-top:6px;">🔗 Lihat Folder di Google Drive &rarr;</a>' : '');
+                alertBox.style.background = 'rgba(16, 185, 129, 0.15)';
+                alertBox.style.border = '1px solid #10b981';
+                alertBox.style.color = '#34d399';
+                let msg = '<strong>✅ Berhasil Terhubung!</strong> Email: <code>' + data.client_email + '</code>';
+                if (!data.folder_accessible) {
+                    msg += '<br><strong style="color:#facc15;">⚠️ Catatan Penting:</strong> Target folder Google Drive belum dibagikan ke email di atas. Harap buka Google Drive, klik <strong>Bagikan / Share</strong> pada folder target, lalu masukkan <code>' + data.client_email + '</code> sebagai <strong>Editor</strong>.';
+                }
+                alertBox.innerHTML = msg;
+                fileInput.value = '';
+                textArea.value = '';
+                checkGoogleDriveStatus();
             } else {
-                statusBox.style.background = 'rgba(239, 68, 68, 0.15)';
-                statusBox.style.border = '1px solid #ef4444';
-                statusBox.style.color = '#f87171';
-                statusBox.innerHTML = '<strong>⚠️ Perhatian:</strong> ' + (data.message || 'Gagal terhubung ke Google Drive.') +
-                    '<br><span style="font-size:0.75rem; color:#fca5a5;">Solusi: Anda dapat menggunakan tombol <strong>Unduh ZIP Google Drive</strong> di atas untuk mengunggah berkas secara langsung.</span>';
+                alertBox.style.background = 'rgba(239, 68, 68, 0.15)';
+                alertBox.style.border = '1px solid #ef4444';
+                alertBox.style.color = '#f87171';
+                alertBox.innerHTML = '<strong>❌ Gagal:</strong> ' + (data.message || 'Kredensial tidak valid.');
             }
         })
         .catch(err => {
             btn.disabled = false;
-            btn.innerHTML = 'Mulai Upload Otomatis &rarr;';
-            statusBox.style.background = 'rgba(239, 68, 68, 0.15)';
-            statusBox.style.border = '1px solid #ef4444';
-            statusBox.style.color = '#f87171';
-            statusBox.innerHTML = '<strong>❌ Error:</strong> ' + err.message +
-                '<br><span style="font-size:0.75rem; color:#fca5a5;">Gunakan tombol <strong>Unduh ZIP Google Drive</strong> di atas untuk cadangan langsung.</span>';
+            btn.innerHTML = '💾 Simpan & Hubungkan';
+            alertBox.style.display = 'block';
+            alertBox.style.background = 'rgba(239, 68, 68, 0.15)';
+            alertBox.style.border = '1px solid #ef4444';
+            alertBox.style.color = '#f87171';
+            alertBox.innerHTML = '<strong>❌ Error:</strong> ' + err.message;
         });
+    }
+
+    // Hapus Kredensial
+    function deleteGoogleDriveCredentials() {
+        if (!confirm('Apakah Anda yakin ingin menghapus kredensial Google Service Account yang tersimpan?')) {
+            return;
+        }
+        fetch('{{ route("billing.photos.gdrive-credentials.delete") }}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+            }
+        })
+        .then(res => res.json())
+        .then(data => {
+            alert(data.message || 'Kredensial dihapus.');
+            checkGoogleDriveStatus();
+        });
+    }
+
+    // =========================================================================
+    // PROSES BACKUP OTOMATIS BERTAHAP (CHUNKED / PROGRESSIVE BATCH ANTI TIMEOUT)
+    // =========================================================================
+    let syncState = {
+        year: '{{ $year }}',
+        month: '{{ $month }}',
+        lantai: '{{ $lantai }}',
+        monthFolderId: null,
+        monthFolderName: null,
+        driveUrl: null,
+        tenantIds: [],
+        totalUnits: 0,
+        processedUnits: 0,
+        batchSize: 5
+    };
+
+    function startAutomaticDriveSync() {
+        if (!isGdriveConfigured) {
+            toggleSetupCard(true);
+            alert('Harap hubungkan kredensial Google Service Account terlebih dahulu.');
+            return;
+        }
+
+        const btn = document.getElementById('btnStartAutoSync');
+        const progressContainer = document.getElementById('gdriveProgressContainer');
+        const progressBar = document.getElementById('gdriveProgressBar');
+        const progressTitle = document.getElementById('gdriveProgressTitle');
+        const progressPercent = document.getElementById('gdriveProgressPercent');
+        const progressDetail = document.getElementById('gdriveProgressDetail');
+        const resultBox = document.getElementById('gdriveResultBox');
+
+        btn.disabled = true;
+        btn.innerHTML = '⏳ Menjalankan Backup...';
+        resultBox.style.display = 'none';
+        progressContainer.style.display = 'block';
+        progressBar.style.width = '3%';
+        progressPercent.innerText = '3%';
+        progressTitle.innerText = 'Langkah 1/3: Membuat folder periode di Google Drive...';
+        progressDetail.innerText = 'Menghubungkan ke Google Drive target (1_T4ZVqeet6BXal7w_5dNBKfwwgPF6MeS)...';
+
+        // Step 1: Inisialisasi
+        fetch('{{ route("billing.photos.gdrive-init") }}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+            },
+            body: JSON.stringify({
+                year: syncState.year,
+                month: syncState.month,
+                lantai: syncState.lantai
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (!data.success) {
+                throw new Error(data.message || 'Gagal inisialisasi folder Google Drive.');
+            }
+
+            syncState.monthFolderId = data.month_folder_id;
+            syncState.monthFolderName = data.month_folder_name;
+            syncState.driveUrl = data.drive_url;
+            syncState.tenantIds = data.tenant_ids || [];
+            syncState.totalUnits = data.total_units || syncState.tenantIds.length;
+            syncState.processedUnits = 0;
+
+            progressTitle.innerText = 'Langkah 2/3: Menyusun folder & mengunggah dokumen per unit...';
+            processNextBatch();
+        })
+        .catch(err => {
+            handleSyncError(err.message);
+        });
+    }
+
+    function processNextBatch() {
+        const progressBar = document.getElementById('gdriveProgressBar');
+        const progressPercent = document.getElementById('gdriveProgressPercent');
+        const progressDetail = document.getElementById('gdriveProgressDetail');
+
+        if (syncState.tenantIds.length === 0) {
+            // Selesai seluruh unit, lanjutkan ke Finalisasi (Manifest CSV)
+            finishDriveSync();
+            return;
+        }
+
+        // Ambil potongan batch berikutnya
+        const currentChunk = syncState.tenantIds.splice(0, syncState.batchSize);
+
+        progressDetail.innerText = 'Memproses ' + (syncState.processedUnits + 1) + ' s/d ' + (syncState.processedUnits + currentChunk.length) + ' dari ' + syncState.totalUnits + ' unit...';
+
+        fetch('{{ route("billing.photos.gdrive-batch") }}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+            },
+            body: JSON.stringify({
+                year: syncState.year,
+                month: syncState.month,
+                month_folder_id: syncState.monthFolderId,
+                tenant_ids: currentChunk
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (!data.success) {
+                throw new Error(data.message || 'Gagal memproses batch unit.');
+            }
+
+            syncState.processedUnits += currentChunk.length;
+            const pct = Math.min(95, Math.round((syncState.processedUnits / syncState.totalUnits) * 92) + 3);
+            progressBar.style.width = pct + '%';
+            progressPercent.innerText = pct + '%';
+
+            const unitsDoneStr = (data.units && data.units.length > 0) ? data.units.join(', ') : '';
+            progressDetail.innerText = 'Selesai: ' + syncState.processedUnits + '/' + syncState.totalUnits + ' unit (' + unitsDoneStr + ')';
+
+            // Lanjut ke batch berikutnya
+            processNextBatch();
+        })
+        .catch(err => {
+            handleSyncError(err.message);
+        });
+    }
+
+    function finishDriveSync() {
+        const progressBar = document.getElementById('gdriveProgressBar');
+        const progressTitle = document.getElementById('gdriveProgressTitle');
+        const progressPercent = document.getElementById('gdriveProgressPercent');
+        const progressDetail = document.getElementById('gdriveProgressDetail');
+        const resultBox = document.getElementById('gdriveResultBox');
+        const btn = document.getElementById('btnStartAutoSync');
+
+        progressTitle.innerText = 'Langkah 3/3: Mengunggah rekap manifest CSV & finalisasi...';
+        progressDetail.innerText = 'Menyelesaikan arsip folder Google Drive...';
+        progressBar.style.width = '98%';
+        progressPercent.innerText = '98%';
+
+        fetch('{{ route("billing.photos.gdrive-finish") }}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+            },
+            body: JSON.stringify({
+                year: syncState.year,
+                month: syncState.month,
+                month_folder_id: syncState.monthFolderId,
+                lantai: syncState.lantai
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            progressBar.style.width = '100%';
+            progressPercent.innerText = '100%';
+            progressTitle.innerText = '✅ Backup ke Google Drive Selesai!';
+            progressDetail.innerText = 'Seluruh ' + syncState.totalUnits + ' unit telah tersusun rapi di Google Drive.';
+
+            btn.disabled = false;
+            btn.innerHTML = 'Mulai Backup Ulang &rarr;';
+
+            resultBox.style.display = 'block';
+            resultBox.style.background = 'rgba(16, 185, 129, 0.15)';
+            resultBox.style.border = '1px solid #10b981';
+            resultBox.style.color = '#34d399';
+            resultBox.innerHTML = '<div style="font-size:1.02rem; font-weight:800; margin-bottom:6px;">🎉 Backup Otomatis Berhasil!</div>' +
+                'Folder <strong>' + syncState.monthFolderName + '</strong> telah berhasil dibuat di Google Drive target dengan ' + syncState.totalUnits + ' subfolder unit berisi berkas PDF resmi & foto fisik.<br>' +
+                '<a href="' + (data.drive_url || syncState.driveUrl) + '" target="_blank" class="btn btn-sm" style="background:#10b981; color:#ffffff; font-weight:700; border:none; margin-top:10px; display:inline-flex; align-items:center; gap:6px; text-decoration:none; padding:7px 14px;">' +
+                '🔗 Buka Folder ' + syncState.monthFolderName + ' di Google Drive &rarr;</a>';
+        })
+        .catch(err => {
+            handleSyncError(err.message);
+        });
+    }
+
+    function handleSyncError(errMsg) {
+        const btn = document.getElementById('btnStartAutoSync');
+        const resultBox = document.getElementById('gdriveResultBox');
+
+        btn.disabled = false;
+        btn.innerHTML = 'Coba Lagi &rarr;';
+
+        resultBox.style.display = 'block';
+        resultBox.style.background = 'rgba(239, 68, 68, 0.15)';
+        resultBox.style.border = '1px solid #ef4444';
+        resultBox.style.color = '#f87171';
+        resultBox.innerHTML = '<strong>❌ Terjadi Kendala:</strong> ' + errMsg +
+            '<br><span style="font-size:0.75rem; color:#fca5a5; margin-top:6px; display:inline-block;">Pastikan Service Account memiliki izin <strong>Editor</strong> pada folder Google Drive target, atau gunakan tombol <strong>Unduh Paket ZIP</strong> di bawah.</span>';
     }
 </script>
 @endpush

@@ -334,6 +334,11 @@ Route::middleware('auth')->group(function () {
         Route::get('/photos/gdrive-zip', [BillingHubController::class, 'downloadGoogleDriveZip'])->name('photos.gdrive-zip');
         Route::post('/photos/gdrive-sync', [BillingHubController::class, 'syncGoogleDrive'])->name('photos.gdrive-sync');
         Route::get('/photos/gdrive-status', [BillingHubController::class, 'getGoogleDriveStatus'])->name('photos.gdrive-status');
+        Route::post('/photos/gdrive-credentials', [BillingHubController::class, 'saveGoogleDriveCredentials'])->name('photos.gdrive-credentials');
+        Route::post('/photos/gdrive-credentials/delete', [BillingHubController::class, 'deleteGoogleDriveCredentials'])->name('photos.gdrive-credentials.delete');
+        Route::post('/photos/gdrive-init', [BillingHubController::class, 'initGoogleDriveSync'])->name('photos.gdrive-init');
+        Route::post('/photos/gdrive-batch', [BillingHubController::class, 'processGoogleDriveBatch'])->name('photos.gdrive-batch');
+        Route::post('/photos/gdrive-finish', [BillingHubController::class, 'finishGoogleDriveSync'])->name('photos.gdrive-finish');
 
         // Sub Menu 2a: Tenant Energy Usage (Penggunaan Listrik Bulanan)
         Route::prefix('energy')->name('energy.')->group(function () {
