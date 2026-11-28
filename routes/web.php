@@ -337,6 +337,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/photos/gdrive-check-folder', [BillingHubController::class, 'checkGoogleDriveFolder'])->name('photos.gdrive-check-folder');
         Route::post('/photos/gdrive-credentials', [BillingHubController::class, 'saveGoogleDriveCredentials'])->name('photos.gdrive-credentials');
         Route::post('/photos/gdrive-credentials/delete', [BillingHubController::class, 'deleteGoogleDriveCredentials'])->name('photos.gdrive-credentials.delete');
+        Route::post('/photos/gdrive-oauth-client', [BillingHubController::class, 'saveGoogleOAuthClient'])->name('photos.gdrive-oauth-client');
+        Route::get('/photos/gdrive-oauth-redirect', [BillingHubController::class, 'redirectToGoogleOAuth'])->name('photos.gdrive-oauth-redirect');
+        Route::get('/photos/gdrive-oauth-callback', [BillingHubController::class, 'handleGoogleOAuthCallback'])->name('photos.gdrive-oauth-callback');
+        Route::post('/photos/gdrive-oauth-disconnect', [BillingHubController::class, 'disconnectGoogleOAuth'])->name('photos.gdrive-oauth-disconnect');
         Route::post('/photos/gdrive-init', [BillingHubController::class, 'initGoogleDriveSync'])->name('photos.gdrive-init');
         Route::post('/photos/gdrive-batch', [BillingHubController::class, 'processGoogleDriveBatch'])->name('photos.gdrive-batch');
         Route::post('/photos/gdrive-finish', [BillingHubController::class, 'finishGoogleDriveSync'])->name('photos.gdrive-finish');

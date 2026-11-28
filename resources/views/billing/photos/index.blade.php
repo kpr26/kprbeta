@@ -341,43 +341,92 @@
                 <div id="gdriveStatusActions" style="display:flex; gap:8px;"></div>
             </div>
 
-            <!-- Form Hubungkan Kredensial Service Account (Tampil jika belum terhubung atau saat ingin ganti) -->
+            <!-- Form Hubungkan Kredensial (Tampil jika belum terhubung atau saat ingin ganti) -->
             <div id="gdriveSetupCard" style="display:none; background:rgba(30, 41, 59, 0.7); border:1px solid #3b82f6; border-radius:8px; padding:16px;">
-                <div style="font-size:0.88rem; font-weight:700; color:#60a5fa; margin-bottom:8px; display:flex; align-items:center; gap:6px;">
-                    <span>🔑</span> Hubungkan Kredensial Google Service Account
+                <!-- Tab Pilihan Metode Koneksi -->
+                <div style="display:flex; gap:8px; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:10px;">
+                    <button type="button" id="tabBtnServiceAccount" onclick="switchGdriveSetupTab('sa')" class="btn btn-sm btn-primary" style="font-size:0.75rem; font-weight:700; padding:6px 14px;">
+                        🤖 Google Service Account
+                    </button>
+                    <button type="button" id="tabBtnOAuth" onclick="switchGdriveSetupTab('oauth')" class="btn btn-sm btn-outline" style="font-size:0.75rem; font-weight:700; padding:6px 14px;">
+                        👤 Akun Google Pribadi (OAuth 2.0)
+                    </button>
                 </div>
-                <p style="font-size:0.77rem; color:var(--text-secondary, #cbd5e1); margin:0 0 12px 0; line-height:1.5;">
-                    Agar server dapat membuat folder dan mengunggah berkas secara otomatis ke Google Drive, masukkan file kunci JSON dari Google Cloud Console:
-                </p>
 
-                <!-- Input File JSON atau Textarea -->
-                <div style="display:flex; flex-direction:column; gap:10px;">
-                    <div>
-                        <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted, #94a3b8); display:block; margin-bottom:4px;">
-                            Pilihan 1: Unggah File Kunci JSON (.json)
-                        </label>
-                        <input type="file" id="gdriveFileJson" accept=".json" class="form-control" style="font-size:0.8rem; padding:6px 10px;">
+                <!-- Konten Tab 1: Service Account (Default) -->
+                <div id="setupTabContentSA">
+                    <div style="font-size:0.88rem; font-weight:700; color:#60a5fa; margin-bottom:6px; display:flex; align-items:center; gap:6px;">
+                        <span>🔑</span> Kredensial Google Service Account (Disarankan untuk Drive Bersama / Shared Drive)
                     </div>
+                    <p style="font-size:0.77rem; color:var(--text-secondary, #cbd5e1); margin:0 0 12px 0; line-height:1.5;">
+                        Masukkan file kunci JSON dari Google Cloud Console. <em>Catatan: Jika folder target berada di Google Drive personal (@gmail.com), pastikan folder berada di Shared Drive (Drive Bersama) atau gunakan tab 'Akun Google Pribadi (OAuth)' di atas.</em>
+                    </p>
 
-                    <div style="text-align:center; font-size:0.72rem; color:var(--text-muted, #94a3b8); font-weight:600;">
-                        — ATAU —
-                    </div>
+                    <!-- Input File JSON atau Textarea -->
+                    <div style="display:flex; flex-direction:column; gap:10px;">
+                        <div>
+                            <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted, #94a3b8); display:block; margin-bottom:4px;">
+                                Pilihan 1: Unggah File Kunci JSON (.json)
+                            </label>
+                            <input type="file" id="gdriveFileJson" accept=".json" class="form-control" style="font-size:0.8rem; padding:6px 10px;">
+                        </div>
 
-                    <div>
-                        <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted, #94a3b8); display:block; margin-bottom:4px;">
-                            Pilihan 2: Tempel Isi Teks JSON
-                        </label>
-                        <textarea id="gdriveTextJson" rows="3" placeholder='{"type": "service_account", "project_id": "...", "private_key": "...", "client_email": "..."}' style="width:100%; font-family:monospace; font-size:0.72rem; background:rgba(0,0,0,0.3); border:1px solid var(--border-color, #334155); color:var(--text-primary, #f8fafc); border-radius:6px; padding:8px; box-sizing:border-box;"></textarea>
-                    </div>
+                        <div style="text-align:center; font-size:0.72rem; color:var(--text-muted, #94a3b8); font-weight:600;">
+                            — ATAU —
+                        </div>
 
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px;">
-                        <span style="font-size:0.72rem; color:#94a3b8;">
-                            Pastikan folder target sudah di-<strong>Share</strong> ke email Service Account dengan peran <strong>Editor</strong>.
-                        </span>
-                        <button type="button" id="btnSaveGdriveCreds" onclick="saveGoogleDriveCredentials()" class="btn btn-sm btn-primary" style="font-weight:700; padding:6px 14px;">
-                            💾 Simpan &amp; Hubungkan
-                        </button>
+                        <div>
+                            <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted, #94a3b8); display:block; margin-bottom:4px;">
+                                Pilihan 2: Tempel Isi Teks JSON
+                            </label>
+                            <textarea id="gdriveTextJson" rows="3" placeholder='{"type": "service_account", "project_id": "...", "private_key": "...", "client_email": "..."}' style="width:100%; font-family:monospace; font-size:0.72rem; background:rgba(0,0,0,0.3); border:1px solid var(--border-color, #334155); color:var(--text-primary, #f8fafc); border-radius:6px; padding:8px; box-sizing:border-box;"></textarea>
+                        </div>
+
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px;">
+                            <span style="font-size:0.72rem; color:#94a3b8;">
+                                Pastikan folder target sudah di-<strong>Share</strong> ke email Service Account dengan peran <strong>Editor</strong>.
+                            </span>
+                            <button type="button" id="btnSaveGdriveCreds" onclick="saveGoogleDriveCredentials()" class="btn btn-sm btn-primary" style="font-weight:700; padding:6px 14px;">
+                                💾 Simpan &amp; Hubungkan
+                            </button>
+                        </div>
                     </div>
+                </div>
+
+                <!-- Konten Tab 2: OAuth 2.0 User (Untuk Akun Pribadi) -->
+                <div id="setupTabContentOAuth" style="display:none;">
+                    <div style="font-size:0.88rem; font-weight:700; color:#c084fc; margin-bottom:6px; display:flex; align-items:center; gap:6px;">
+                        <span>👤</span> Hubungkan Akun Google Pribadi (Menggunakan Kuota 15 GB+ Akun Anda)
+                    </div>
+                    <p style="font-size:0.77rem; color:var(--text-secondary, #cbd5e1); margin:0 0 12px 0; line-height:1.5;">
+                        Hubungkan akun Google Anda dengan sekali login agar proses backup otomatis berjalan menggunakan kuota penyimpanan akun Google pribadi Anda tanpa kendala kuota Service Account.
+                    </p>
+
+                    <form action="{{ route('billing.photos.gdrive-oauth-redirect') }}" method="GET" style="display:flex; flex-direction:column; gap:10px;">
+                        <div>
+                            <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted, #94a3b8); display:block; margin-bottom:4px;">
+                                OAuth Client ID
+                            </label>
+                            <input type="text" name="client_id" id="oauthClientIdInput" class="form-control" placeholder="contoh: 123456789-abc.apps.googleusercontent.com" style="font-size:0.8rem; padding:6px 10px; width:100%; box-sizing:border-box;">
+                        </div>
+
+                        <div>
+                            <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted, #94a3b8); display:block; margin-bottom:4px;">
+                                OAuth Client Secret
+                            </label>
+                            <input type="password" name="client_secret" id="oauthClientSecretInput" class="form-control" placeholder="GOCSPX-..." style="font-size:0.8rem; padding:6px 10px; width:100%; box-sizing:border-box;">
+                        </div>
+
+                        <div style="font-size:0.72rem; color:#94a3b8; background:rgba(0,0,0,0.25); border-radius:6px; padding:8px 10px;">
+                            💡 <strong>Redirect URI di Google Console:</strong> <code>{{ route('billing.photos.gdrive-oauth-callback') }}</code>
+                        </div>
+
+                        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+                            <button type="submit" class="btn btn-sm" style="background:linear-gradient(135deg, #a855f7, #7c3aed); color:#fff; font-weight:700; padding:8px 18px; border:none; border-radius:6px; cursor:pointer;">
+                                🚀 Login &amp; Otorisasi Google Drive
+                            </button>
+                        </div>
+                    </form>
                 </div>
 
                 <div id="gdriveSaveAlert" style="display:none; margin-top:10px; padding:10px; border-radius:6px; font-size:0.78rem;"></div>
@@ -602,6 +651,33 @@
         }
     }
 
+    // Cek jika URL membawa parameter ?open_gdrive=1 (misal setelah redirect OAuth)
+    document.addEventListener('DOMContentLoaded', function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('open_gdrive') === '1') {
+            openGoogleDriveModal();
+        }
+    });
+
+    function switchGdriveSetupTab(tab) {
+        const saContent = document.getElementById('setupTabContentSA');
+        const oauthContent = document.getElementById('setupTabContentOAuth');
+        const btnSa = document.getElementById('tabBtnServiceAccount');
+        const btnOauth = document.getElementById('tabBtnOAuth');
+
+        if (tab === 'oauth') {
+            saContent.style.display = 'none';
+            oauthContent.style.display = 'block';
+            btnSa.className = 'btn btn-sm btn-outline';
+            btnOauth.className = 'btn btn-sm btn-primary';
+        } else {
+            saContent.style.display = 'block';
+            oauthContent.style.display = 'none';
+            btnSa.className = 'btn btn-sm btn-primary';
+            btnOauth.className = 'btn btn-sm btn-outline';
+        }
+    }
+
     function closeGoogleDriveModal() {
         if (isBackupRunning) {
             if (!confirm('Proses backup otomatis ke Google Drive sedang berjalan di background. Anda tetap ingin menutup jendela modal ini?')) {
@@ -653,27 +729,50 @@
                 isGdriveConfigured = !!data.is_configured;
                 gdriveServiceEmail = data.service_account_email;
 
-                if (isGdriveConfigured && gdriveServiceEmail) {
-                    statusBox.style.background = 'rgba(16, 185, 129, 0.1)';
-                    statusBox.style.border = '1px solid rgba(16, 185, 129, 0.35)';
-                    statusText.innerHTML = '<span style="color:#34d399; font-weight:700; font-size:1.05rem;">✅ Terhubung:</span>' +
+                if (data.oauth_client_id) {
+                    const clientIdInp = document.getElementById('oauthClientIdInput');
+                    if (clientIdInp) clientIdInp.value = data.oauth_client_id;
+                }
+
+                if (data.is_oauth_connected && data.oauth_user_email) {
+                    // Terhubung via Akun Google Pribadi (OAuth 2.0)
+                    statusBox.style.background = 'rgba(16, 185, 129, 0.12)';
+                    statusBox.style.border = '1px solid #10b981';
+                    statusText.innerHTML = '<span style="color:#34d399; font-weight:800; font-size:1.05rem;">✅ Terhubung:</span>' +
+                        '<span style="color:#ffffff; font-weight:700; margin-left:4px;">' + (data.oauth_user_name || data.oauth_user_email) + '</span>' +
+                        '<span style="color:#94a3b8; font-size:0.75rem; margin-left:4px;">(' + data.oauth_user_email + ')</span>' +
+                        '<span style="background:rgba(16,185,129,0.25); color:#34d399; border:1px solid rgba(16,185,129,0.4); border-radius:12px; padding:2px 8px; font-size:0.68rem; font-weight:800; margin-left:8px;">KUOTA PRIBADI 15 GB+ AKTIF</span>';
+
+                    statusActions.innerHTML = '<button type="button" onclick="toggleSetupCard(true); switchGdriveSetupTab(\'oauth\');" class="btn btn-sm btn-outline" style="font-size:0.75rem; padding:4px 10px;">Pengaturan</button>' +
+                        '<button type="button" onclick="disconnectGoogleOAuth()" class="btn btn-sm" style="font-size:0.75rem; padding:4px 10px; color:#f87171; border:1px solid rgba(239,68,68,0.3); background:transparent;">Putuskan Akun</button>';
+
+                    setupCard.style.display = 'none';
+                    if (!isBackupRunning) {
+                        btnStartSync.disabled = false;
+                    }
+                } else if (isGdriveConfigured && gdriveServiceEmail) {
+                    // Terhubung via Service Account
+                    statusBox.style.background = 'rgba(56, 189, 248, 0.1)';
+                    statusBox.style.border = '1px solid rgba(56, 189, 248, 0.35)';
+                    statusText.innerHTML = '<span style="color:#38bdf8; font-weight:700; font-size:1.05rem;">✅ Terhubung:</span>' +
                         '<span style="color:var(--text-primary); margin-left:4px;">Google Service Account (' + gdriveServiceEmail + ')</span>';
-                    
-                    statusActions.innerHTML = '<button type="button" onclick="toggleSetupCard(true)" class="btn btn-sm btn-outline" style="font-size:0.75rem; padding:4px 10px;">Ganti Kredensial</button>' +
+
+                    statusActions.innerHTML = '<button type="button" onclick="toggleSetupCard(true); switchGdriveSetupTab(\'sa\');" class="btn btn-sm btn-outline" style="font-size:0.75rem; padding:4px 10px;">Ganti Kredensial</button>' +
                         '<button type="button" onclick="deleteGoogleDriveCredentials()" class="btn btn-sm" style="font-size:0.75rem; padding:4px 10px; color:#f87171; border-color:rgba(239,68,68,0.3);">Hapus</button>';
-                    
+
                     setupCard.style.display = 'none';
                     if (!isBackupRunning) {
                         btnStartSync.disabled = false;
                     }
                 } else {
+                    // Belum Terhubung
                     statusBox.style.background = 'rgba(234, 179, 8, 0.1)';
                     statusBox.style.border = '1px solid rgba(234, 179, 8, 0.35)';
                     statusText.innerHTML = '<span style="color:#facc15; font-weight:700; font-size:1.05rem;">⚠️ Belum Terhubung:</span>' +
-                        '<span style="color:var(--text-secondary); margin-left:4px;">Kredensial Service Account belum dikonfigurasi.</span>';
-                    
+                        '<span style="color:var(--text-secondary); margin-left:4px;">Pilih Service Account atau Hubungkan Akun Google Anda.</span>';
+
                     statusActions.innerHTML = '<button type="button" onclick="toggleSetupCard(true)" class="btn btn-sm btn-primary" style="font-size:0.75rem; padding:4px 12px; font-weight:700;">Hubungkan Sekarang &rarr;</button>';
-                    
+
                     setupCard.style.display = 'block';
                     btnStartSync.disabled = true;
                 }
@@ -681,6 +780,24 @@
             .catch(err => {
                 statusText.innerHTML = '<span style="color:#f87171;">Gagal memeriksa status Google Drive: ' + err.message + '</span>';
             });
+    }
+
+    function disconnectGoogleOAuth() {
+        if (!confirm('Apakah Anda yakin ingin memutuskan koneksi Akun Google Pribadi?')) {
+            return;
+        }
+        fetch('{{ route("billing.photos.gdrive-oauth-disconnect") }}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+            }
+        })
+        .then(res => res.json())
+        .then(data => {
+            alert(data.message || 'Koneksi akun Google diputuskan.');
+            checkGoogleDriveStatus();
+        });
     }
 
     function toggleSetupCard(show) {
@@ -1091,12 +1208,78 @@
             headerText.innerHTML = '☁️ Backup to Google Drive';
         }
 
+        const isQuotaError = errMsg.includes('storageQuotaExceeded') || 
+                             errMsg.includes('Service Accounts do not have storage quota') || 
+                             errMsg.includes('Quota Limit') || 
+                             errMsg.includes('kuota') || 
+                             errMsg.includes('403');
+
         resultBox.style.display = 'block';
-        resultBox.style.background = 'rgba(239, 68, 68, 0.15)';
-        resultBox.style.border = '2px solid #ef4444';
-        resultBox.style.color = '#f87171';
-        resultBox.innerHTML = '<strong>❌ Terjadi Kendala:</strong> ' + errMsg +
-            '<br><span style="font-size:0.75rem; color:#fca5a5; margin-top:6px; display:inline-block;">Pastikan Service Account memiliki izin <strong>Editor</strong> pada folder Google Drive target, atau gunakan tombol <strong>Unduh Paket ZIP</strong> di bawah.</span>';
+
+        if (isQuotaError) {
+            resultBox.style.background = 'rgba(239, 68, 68, 0.12)';
+            resultBox.style.border = '2px solid #ef4444';
+            resultBox.style.color = '#f87171';
+            resultBox.innerHTML = `
+                <div style="font-weight:800; font-size:1.05rem; color:#f87171; display:flex; align-items:center; gap:8px;">
+                    <span>⚠️</span> Google Drive Membatasi Kuota Service Account (Status 403)
+                </div>
+                <div style="font-size:0.8rem; color:#e2e8f0; margin-top:8px; line-height:1.6;">
+                    Folder per unit telah berhasil dibuat di Google Drive Anda. Namun Google memiliki kebijakan resmi bahwa <strong>akun robot (Service Account) memiliki kuota penyimpanan 0 MB pada folder Google Drive pribadi (@gmail.com)</strong>.
+                </div>
+                
+                <div style="margin-top:14px; display:flex; flex-direction:column; gap:10px;">
+                    <!-- OPSI 1: INSTAN & 100% SUKSES (DRAG & DROP) -->
+                    <div style="background:rgba(16, 185, 129, 0.15); border:1.5px solid #10b981; border-radius:8px; padding:12px 14px;">
+                        <div style="font-weight:800; color:#34d399; font-size:0.86rem; display:flex; align-items:center; gap:6px;">
+                            <span>🌟</span> Opsi 1 (Paling Cepat &amp; 100% Langsung Berhasil):
+                        </div>
+                        <div style="font-size:0.77rem; color:#cbd5e1; margin-top:4px; line-height:1.5;">
+                            Unduh arsip folder periode ini yang sudah tersusun rapi per subfolder unit lengkap dengan PDF resmi &amp; foto. Lalu <strong>ekstrak dan seret (drag-and-drop) foldernya langsung ke tab Google Drive</strong> yang sedang Anda buka.
+                        </div>
+                        <div style="margin-top:10px; display:flex; align-items:center; flex-wrap:wrap; gap:10px;">
+                            <a href="{{ route('billing.photos.gdrive-zip', ['year' => $year, 'month' => $month, 'lantai' => $lantai]) }}" class="btn btn-sm" style="background:#10b981; color:#ffffff; font-weight:800; padding:8px 16px; border-radius:6px; text-decoration:none; display:inline-flex; align-items:center; gap:6px; box-shadow:0 2px 10px rgba(16,185,129,0.35);">
+                                📥 Unduh Folder Periode .ZIP
+                            </a>
+                            <a href="https://drive.google.com/drive/folders/1_T4ZVqeet6BXal7w_5dNBKfwwgPF6MeS?usp=drive_link" target="_blank" style="color:#38bdf8; font-size:0.76rem; font-weight:700; text-decoration:underline;">
+                                🔗 Buka Tab Google Drive Target &rarr;
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- OPSI 2: GOOGLE SHARED DRIVE (DRIVE BERSAMA) -->
+                    <div style="background:rgba(56, 189, 248, 0.1); border:1px solid rgba(56, 189, 248, 0.4); border-radius:8px; padding:12px 14px;">
+                        <div style="font-weight:800; color:#38bdf8; font-size:0.86rem; display:flex; align-items:center; gap:6px;">
+                            <span>🏢</span> Opsi 2 (Untuk Google Workspace): Gunakan Drive Bersama (Shared Drive)
+                        </div>
+                        <div style="font-size:0.77rem; color:#cbd5e1; margin-top:4px; line-height:1.5;">
+                            Jika Anda menggunakan Google Workspace: buat <strong>Drive Bersama (Shared Drive)</strong> di Google Drive, pindahkan folder target ke dalamnya, lalu tambahkan email <code>\${gdriveServiceEmail || 'Service Account'}</code> sebagai <strong>Pengelola Konten (Content Manager)</strong>. Backup otomatis Service Account akan langsung jalan tanpa batasan kuota.
+                        </div>
+                    </div>
+
+                    <!-- OPSI 3: OAUTH 2.0 USER -->
+                    <div style="background:rgba(168, 85, 247, 0.1); border:1px solid rgba(168, 85, 247, 0.4); border-radius:8px; padding:12px 14px;">
+                        <div style="font-weight:800; color:#c084fc; font-size:0.86rem; display:flex; align-items:center; gap:6px;">
+                            <span>👤</span> Opsi 3 (Untuk Personal @gmail.com): Hubungkan Akun Google Anda (OAuth)
+                        </div>
+                        <div style="font-size:0.77rem; color:#cbd5e1; margin-top:4px; line-height:1.5;">
+                            Hubungkan akun Google Anda agar proses backup otomatis diizinkan menggunakan kuota penyimpanan 15 GB akun Google pribadi Anda.
+                        </div>
+                        <div style="margin-top:8px;">
+                            <button type="button" onclick="toggleSetupCard(true); switchGdriveSetupTab('oauth');" class="btn btn-sm" style="background:#a855f7; color:#fff; font-weight:700; padding:6px 14px; border:none; border-radius:6px; cursor:pointer;">
+                                ⚙️ Buka Pengaturan OAuth Google
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        } else {
+            resultBox.style.background = 'rgba(239, 68, 68, 0.15)';
+            resultBox.style.border = '2px solid #ef4444';
+            resultBox.style.color = '#f87171';
+            resultBox.innerHTML = '<strong>❌ Terjadi Kendala:</strong> ' + errMsg +
+                '<br><span style="font-size:0.75rem; color:#fca5a5; margin-top:6px; display:inline-block;">Pastikan Service Account memiliki izin <strong>Editor</strong> pada folder Google Drive target, atau gunakan tombol <strong>Unduh Paket ZIP</strong> di bawah.</span>';
+        }
     }
 </script>
 @endpush

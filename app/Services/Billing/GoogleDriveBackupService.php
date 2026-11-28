@@ -39,12 +39,16 @@ class GoogleDriveBackupService
     }
 
     /**
-     * Cek apakah kredensial Service Account Google Drive tersedia
+     * Cek apakah API Google Drive sudah dikonfigurasi (baik via OAuth User atau Service Account)
      */
     public function isApiConfigured(): bool
     {
-        return $this->getServiceAccountCredentials() !== null;
+        return $this->isOAuthConnected() || ($this->getServiceAccountCredentials() !== null);
     }
+
+    // =========================================================================
+    // 1. MANAJEMEN KREDENSIAL SERVICE ACCOUNT GOOGLE CLOUD
+    // =========================================================================
 
     /**
      * Dapatkan path penyimpanan file JSON Service Account
@@ -123,6 +127,7 @@ class GoogleDriveBackupService
             'folder_accessible'     => $folderCheck['accessible'],
             'folder_name'           => $folderCheck['name'] ?? null,
             'can_add_children'      => $folderCheck['can_add_children'] ?? false,
+            'is_shared_drive'       => $folderCheck['is_shared_drive'] ?? false,
             'message'               => 'Kredensial Google Service Account berhasil disimpan!',
             'target_folder_id'      => $targetFolderId,
             'target_folder_url'     => $this->getTargetFolderUrl(),
@@ -130,7 +135,7 @@ class GoogleDriveBackupService
     }
 
     /**
-     * Hapus kredensial tersimpan
+     * Hapus kredensial Service Account tersimpan
      */
     public function deleteCredentials(): bool
     {
@@ -141,265 +146,241 @@ class GoogleDriveBackupService
         return true;
     }
 
-    /**
-     * Periksa apakah target folder dapat diakses dan ditulis oleh token
-     */
-    public function checkTargetFolderAccess(string $token, string $folderId): array
+    // =========================================================================
+    // 2. MANAJEMEN OAUTH 2.0 USER (UNTUK AKUN PRIBADI @GMAIL.COM / KUOTA 15 GB)
+    // =========================================================================
+
+    public function getOAuthTokenFilePath(): string
     {
-        $resp = Http::withToken($token)->get("https://www.googleapis.com/drive/v3/files/{$folderId}?fields=id,name,capabilities,trashed");
-
-        if (!$resp->successful()) {
-            return [
-                'accessible'       => false,
-                'can_add_children' => false,
-                'status_code'      => $resp->status(),
-                'error'            => $resp->json('error.message') ?? $resp->body(),
-            ];
-        }
-
-        $body = $resp->json();
-        $canAdd = (bool) ($body['capabilities']['canAddChildren'] ?? false);
-
-        return [
-            'accessible'       => true,
-            'name'             => $body['name'] ?? 'Target Folder',
-            'can_add_children' => $canAdd,
-        ];
+        return storage_path('app/google-oauth-token.json');
     }
 
-    /**
-     * Periksa apakah folder periode bulan & tahun sudah pernah dicadangkan di Google Drive target
-     */
-    public function checkMonthFolderStatus(int $year, int $month): array
+    public function getOAuthCredentialsFilePath(): string
     {
-        $token = $this->getAccessToken();
-        if (!$token) {
+        return storage_path('app/google-oauth-client.json');
+    }
+
+    public function isOAuthConnected(): bool
+    {
+        $tokenFile = $this->getOAuthTokenFilePath();
+        if (!file_exists($tokenFile)) {
+            return false;
+        }
+        $data = json_decode(@file_get_contents($tokenFile), true);
+        return is_array($data) && (!empty($data['access_token']) || !empty($data['refresh_token']));
+    }
+
+    public function getOAuthUser(): ?array
+    {
+        $tokenFile = $this->getOAuthTokenFilePath();
+        if (!file_exists($tokenFile)) {
+            return null;
+        }
+        $data = json_decode(@file_get_contents($tokenFile), true);
+        if (is_array($data) && !empty($data['user_email'])) {
             return [
-                'configured' => false,
-                'exists'     => false,
-                'message'    => 'Kredensial Google Service Account belum dikonfigurasi.',
+                'email'        => $data['user_email'],
+                'name'         => $data['user_name'] ?? $data['user_email'],
+                'connected_at' => $data['connected_at'] ?? null,
             ];
         }
+        return null;
+    }
 
-        $namaBulan = [
-            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
-            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
-            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
-        ][$month] ?? (string)$month;
-
-        $targetFolderId = $this->getTargetFolderId();
-        $folderName = "Periode {$namaBulan} {$year}";
-        $escapedName = str_replace("'", "\\'", $folderName);
-        $query = "name = '{$escapedName}' and '{$targetFolderId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
-
-        $searchResp = Http::withToken($token)->get('https://www.googleapis.com/drive/v3/files', [
-            'q'      => $query,
-            'fields' => 'files(id, name, createdTime, modifiedTime, webViewLink)',
-        ]);
-
-        if ($searchResp->successful()) {
-            $files = $searchResp->json('files', []);
-            if (!empty($files) && isset($files[0]['id'])) {
-                $file = $files[0];
-                $modified = isset($file['modifiedTime']) ? date('d/m/Y H:i', strtotime($file['modifiedTime'])) : null;
-                $created  = isset($file['createdTime']) ? date('d/m/Y H:i', strtotime($file['createdTime'])) : null;
-
+    public function getOAuthClientCredentials(): array
+    {
+        $filePath = $this->getOAuthCredentialsFilePath();
+        if (file_exists($filePath)) {
+            $data = json_decode(@file_get_contents($filePath), true);
+            if (is_array($data) && !empty($data['client_id'])) {
                 return [
-                    'configured'        => true,
-                    'exists'            => true,
-                    'folder_id'         => $file['id'],
-                    'folder_name'       => $file['name'],
-                    'created_time'      => $created,
-                    'modified_time'     => $modified,
-                    'drive_url'         => $file['webViewLink'] ?? "https://drive.google.com/drive/folders/{$file['id']}",
-                    'target_folder_url' => $this->getTargetFolderUrl(),
-                    'year'              => $year,
-                    'month'             => $month,
-                    'nama_bulan'        => $namaBulan,
+                    'client_id'     => $data['client_id'] ?? '',
+                    'client_secret' => $data['client_secret'] ?? '',
                 ];
             }
         }
 
         return [
-            'configured'        => true,
-            'exists'            => false,
-            'folder_name'       => $folderName,
-            'target_folder_url' => $this->getTargetFolderUrl(),
-            'year'              => $year,
-            'month'             => $month,
-            'nama_bulan'        => $namaBulan,
+            'client_id'     => config('services.google_drive.oauth_client_id') ?: env('GOOGLE_OAUTH_CLIENT_ID', ''),
+            'client_secret' => config('services.google_drive.oauth_client_secret') ?: env('GOOGLE_OAUTH_CLIENT_SECRET', ''),
         ];
     }
 
-    /**
-     * Buat file arsip ZIP siap unggah ke Google Drive.
-     */
-    public function createGoogleDriveZipArchive(int $year, int $month, ?string $lantai = null): string
+    public function saveOAuthClientCredentials(string $clientId, string $clientSecret): bool
     {
-        $namaBulan = [
-            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
-            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
-            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
-        ][$month] ?? (string)$month;
-
-        $tenantQuery = Tenant::where('is_active', true);
-        if (!empty($lantai) && $lantai !== 'all') {
-            $tenantQuery->where('lantai', $lantai);
+        $filePath = $this->getOAuthCredentialsFilePath();
+        $dir = dirname($filePath);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
         }
-        $tenants = $tenantQuery->orderByRaw('CAST(lantai AS UNSIGNED), lantai, nomor_unit')->get();
+        $data = [
+            'client_id'     => trim($clientId),
+            'client_secret' => trim($clientSecret),
+        ];
+        return (bool) file_put_contents($filePath, json_encode($data, JSON_PRETTY_PRINT));
+    }
 
-        $energyReadings = TenantEnergyReading::with('user')
-            ->where('periode_tahun', $year)
-            ->where('periode_bulan', $month)
-            ->get()
-            ->groupBy('tenant_id');
-
-        $waterReadings = TenantWaterReading::with('user')
-            ->where('periode_tahun', $year)
-            ->where('periode_bulan', $month)
-            ->get()
-            ->keyBy('tenant_id');
-
-        $tempFile = tempnam(sys_get_temp_dir(), 'gdrive_kpr_backup_');
-        $zip = new ZipArchive();
-
-        if ($zip->open($tempFile, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
-            throw new \RuntimeException('Gagal membuat file arsip ZIP untuk Google Drive.');
+    public function getOAuthAuthUrl(string $redirectUri): string
+    {
+        $client = $this->getOAuthClientCredentials();
+        if (empty($client['client_id'])) {
+            throw new \RuntimeException('OAuth Client ID belum diatur. Masukkan Client ID & Secret Google terlebih dahulu.');
         }
 
-        $rootFolderName = "Periode_{$namaBulan}_{$year}";
-        $manifestRows = [];
-        $manifestRows[] = [
-            'No',
-            'Lantai',
-            'Nomor Unit',
-            'Nama Tenant',
-            'No Seri Meter Listrik',
-            'Stand Akhir Listrik (kWh)',
-            'Pemakaian Listrik (kWh)',
-            'No Seri Meter Air',
-            'Stand Akhir Air (m3)',
-            'Pemakaian Air (m3)',
-            'Petugas Pencatat',
-            'Tanggal Catat',
-            'File Dokumen PDF Bukti',
-            'Ada Foto Listrik',
-            'Ada Foto Air',
+        $params = [
+            'client_id'              => $client['client_id'],
+            'redirect_uri'           => $redirectUri,
+            'response_type'          => 'code',
+            'scope'                  => 'https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile',
+            'access_type'            => 'offline',
+            'prompt'                 => 'consent',
+            'include_granted_scopes' => 'true',
         ];
 
-        $no = 1;
+        return 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query($params);
+    }
 
-        foreach ($tenants as $t) {
-            $tEnergies = $energyReadings->get($t->id, collect());
-            $regE = $tEnergies->firstWhere('meter_type', 'regular') ?? $tEnergies->where('meter_type', '!=', 'ev')->first() ?? $tEnergies->first();
-            $evE  = $tEnergies->firstWhere('meter_type', 'ev') ?? $tEnergies->firstWhere('meter_type', 'ev_charger');
-            $w    = $waterReadings->get($t->id);
-
-            // Sanitasi nama folder unit agar aman di semua OS & Google Drive (termasuk lantai & unit)
-            $unitCode = trim(($t->lantai ? "{$t->lantai}_" : '') . $t->nomor_unit, '_');
-            $safeUnitName = 'Unit_' . preg_replace('/[^A-Za-z0-9_\-]/', '_', $unitCode);
-            $unitFolderPath = "{$rootFolderName}/{$safeUnitName}";
-
-            // 1. Generate Dokumen PDF Lembar Bukti Fisik Meteran Resmi untuk unit ini
-            $unitPdfData = $this->pdfService->generateUnitPdf($t, $year, $month, $regE, $evE, $w);
-            $pdfFileName = "Bukti_Meteran_{$safeUnitName}_{$namaBulan}_{$year}.pdf";
-            $zip->addFromString("{$unitFolderPath}/{$pdfFileName}", $unitPdfData);
-
-            $hasPhotoListrik = 'Tidak';
-            $hasPhotoAir = 'Tidak';
-
-            // 2. Lampirkan Foto Fisik Meteran Listrik
-            if ($regE && $regE->foto_meter) {
-                $fotoBytes = $this->getFileBytes($regE->foto_meter);
-                if (!empty($fotoBytes)) {
-                    $ext = strtolower(pathinfo($regE->foto_meter, PATHINFO_EXTENSION)) ?: 'jpg';
-                    $zip->addFromString("{$unitFolderPath}/Foto_Listrik_{$safeUnitName}.{$ext}", $fotoBytes);
-                    $hasPhotoListrik = 'Ya';
-                }
-            }
-
-            // 3. Lampirkan Foto Fisik Meteran EV (jika ada fasilitas EV)
-            if ($t->has_ev_charger && $evE && $evE->foto_meter) {
-                $fotoBytes = $this->getFileBytes($evE->foto_meter);
-                if (!empty($fotoBytes)) {
-                    $ext = strtolower(pathinfo($evE->foto_meter, PATHINFO_EXTENSION)) ?: 'jpg';
-                    $zip->addFromString("{$unitFolderPath}/Foto_EV_Charger_{$safeUnitName}.{$ext}", $fotoBytes);
-                }
-            }
-
-            // 4. Lampirkan Foto Fisik Water Meter (Air)
-            if ($w && $w->foto_meter) {
-                $fotoBytes = $this->getFileBytes($w->foto_meter);
-                if (!empty($fotoBytes)) {
-                    $ext = strtolower(pathinfo($w->foto_meter, PATHINFO_EXTENSION)) ?: 'jpg';
-                    $zip->addFromString("{$unitFolderPath}/Foto_Water_Meter_{$safeUnitName}.{$ext}", $fotoBytes);
-                    $hasPhotoAir = 'Ya';
-                }
-            }
-
-            $petugas = $regE?->user?->name ?? $evE?->user?->name ?? $w?->user?->name ?? 'Teknisi Engineering';
-            $tgl = $regE?->tanggal_catat?->format('d/m/Y') ?? $w?->tanggal_catat?->format('d/m/Y') ?? '-';
-
-            $manifestRows[] = [
-                $no++,
-                $t->lantai,
-                $t->nomor_unit,
-                $t->nama_tenant,
-                $t->nomor_meter_listrik ?: '-',
-                $regE ? number_format($regE->stand_akhir, 2, ',', '.') : '-',
-                $regE ? number_format($regE->pemakaian, 2, ',', '.') : '-',
-                $t->nomor_meter_air ?: '-',
-                $w ? number_format($w->stand_akhir, 3, ',', '.') : '-',
-                $w ? number_format($w->pemakaian, 3, ',', '.') : '-',
-                $petugas,
-                $tgl,
-                "{$safeUnitName}/{$pdfFileName}",
-                $hasPhotoListrik,
-                $hasPhotoAir,
-            ];
+    public function exchangeOAuthCode(string $code, string $redirectUri): array
+    {
+        $clientCred = $this->getOAuthClientCredentials();
+        if (empty($clientCred['client_id']) || empty($clientCred['client_secret'])) {
+            throw new \RuntimeException('Kredensial OAuth Client ID & Secret belum dikonfigurasi.');
         }
 
-        // 5. Tambahkan Rekap CSV Manifest
-        $csvBuffer = fopen('php://temp', 'r+');
-        foreach ($manifestRows as $row) {
-            fputcsv($csvBuffer, $row);
+        $resp = Http::asForm()->post('https://oauth2.googleapis.com/token', [
+            'client_id'     => $clientCred['client_id'],
+            'client_secret' => $clientCred['client_secret'],
+            'code'          => $code,
+            'grant_type'    => 'authorization_code',
+            'redirect_uri'  => $redirectUri,
+        ]);
+
+        if (!$resp->successful()) {
+            throw new \RuntimeException('Gagal menukarkan kode OAuth dengan token: ' . $resp->body());
         }
-        rewind($csvBuffer);
-        $manifestContent = stream_get_contents($csvBuffer);
-        fclose($csvBuffer);
 
-        $zip->addFromString("{$rootFolderName}/MANIFEST_REKAP_{$namaBulan}_{$year}.csv", $manifestContent);
+        $tokenData = $resp->json();
+        $accessToken = $tokenData['access_token'] ?? null;
+        $refreshToken = $tokenData['refresh_token'] ?? null;
+        $expiresIn = $tokenData['expires_in'] ?? 3600;
 
-        // 6. Tambahkan Petunjuk / README Google Drive
-        $targetUrl = $this->getTargetFolderUrl();
-        $targetId  = $this->getTargetFolderId();
-        $readme = "ARSIP BACKUP METERAN LISTRIK & AIR TENANT KE GOOGLE DRIVE\r\n"
-            . "Periode       : {$namaBulan} {$year}\r\n"
-            . "Total Unit    : " . count($tenants) . " Unit\r\n"
-            . "Target Folder : Google Drive [{$targetId}]\r\n"
-            . "Link Folder   : {$targetUrl}\r\n"
-            . "=========================================================================\r\n"
-            . "STRUKTUR FILE DALAM FOLDER:\r\n"
-            . "- Folder utama '{$rootFolderName}' dapat langsung diunggah / di-drag & drop ke Google Drive.\r\n"
-            . "- Di dalam folder utama, setiap unit telah tersusun rapi dalam subfolder tersendiri.\r\n"
-            . "- Setiap subfolder unit berisi:\r\n"
-            . "  1. Dokumen resmi 'Bukti_Meteran_Unit_[Unit]_[Bulan]_[Tahun].pdf' dengan format standar PDF.\r\n"
-            . "  2. File foto fisik meteran listrik (Foto_Listrik_[Unit].jpg)\r\n"
-            . "  3. File foto fisik meteran air (Foto_Water_Meter_[Unit].jpg)\r\n"
-            . "  4. File foto EV Charger jika unit memiliki fasilitas EV.\r\n"
-            . "=========================================================================\r\n";
-        $zip->addFromString("{$rootFolderName}/README_GOOGLE_DRIVE.txt", $readme);
+        if (empty($accessToken)) {
+            throw new \RuntimeException('Token akses tidak ditemukan dalam respons Google.');
+        }
 
-        $zip->close();
+        // Ambil info profil Google pengguna
+        $userEmail = null;
+        $userName = null;
+        $userResp = Http::withToken($accessToken)->get('https://www.googleapis.com/oauth2/v2/userinfo');
+        if ($userResp->successful()) {
+            $userEmail = $userResp->json('email');
+            $userName  = $userResp->json('name');
+        }
 
-        return $tempFile;
+        $saveData = [
+            'access_token'  => $accessToken,
+            'refresh_token' => $refreshToken,
+            'expires_at'    => time() + $expiresIn,
+            'user_email'    => $userEmail,
+            'user_name'     => $userName,
+            'connected_at'  => date('Y-m-d H:i:s'),
+        ];
+
+        $tokenFile = $this->getOAuthTokenFilePath();
+        $dir = dirname($tokenFile);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+        file_put_contents($tokenFile, json_encode($saveData, JSON_PRETTY_PRINT));
+
+        return [
+            'success'    => true,
+            'user_email' => $userEmail,
+            'user_name'  => $userName,
+            'message'    => "Akun Google ({$userEmail}) berhasil terhubung dengan KPR Beta!",
+        ];
+    }
+
+    public function disconnectOAuth(): bool
+    {
+        $tokenFile = $this->getOAuthTokenFilePath();
+        if (file_exists($tokenFile)) {
+            return @unlink($tokenFile);
+        }
+        return true;
+    }
+
+    public function refreshOAuthAccessToken(array $tokenData): ?string
+    {
+        $clientCred = $this->getOAuthClientCredentials();
+        if (empty($clientCred['client_id']) || empty($clientCred['client_secret']) || empty($tokenData['refresh_token'])) {
+            return null;
+        }
+
+        $resp = Http::asForm()->post('https://oauth2.googleapis.com/token', [
+            'client_id'     => $clientCred['client_id'],
+            'client_secret' => $clientCred['client_secret'],
+            'refresh_token' => $tokenData['refresh_token'],
+            'grant_type'    => 'refresh_token',
+        ]);
+
+        if ($resp->successful()) {
+            $newData = $resp->json();
+            $tokenData['access_token'] = $newData['access_token'];
+            $tokenData['expires_at'] = time() + ($newData['expires_in'] ?? 3600);
+            if (!empty($newData['refresh_token'])) {
+                $tokenData['refresh_token'] = $newData['refresh_token'];
+            }
+            file_put_contents($this->getOAuthTokenFilePath(), json_encode($tokenData, JSON_PRETTY_PRINT));
+            return $tokenData['access_token'];
+        }
+
+        return null;
+    }
+
+    public function getOAuthAccessToken(): ?string
+    {
+        $tokenFile = $this->getOAuthTokenFilePath();
+        if (!file_exists($tokenFile)) {
+            return null;
+        }
+
+        $content = @file_get_contents($tokenFile);
+        if (empty($content)) {
+            return null;
+        }
+
+        $data = json_decode($content, true);
+        if (!is_array($data) || empty($data['access_token'])) {
+            return null;
+        }
+
+        // Jika token masih berlaku (dengan buffer 60 detik)
+        $expiresAt = $data['expires_at'] ?? 0;
+        if (time() < ($expiresAt - 60)) {
+            return $data['access_token'];
+        }
+
+        // Jika token kedaluwarsa tapi ada refresh_token, refresh otomatis
+        if (!empty($data['refresh_token'])) {
+            return $this->refreshOAuthAccessToken($data);
+        }
+
+        return null;
     }
 
     /**
-     * Dapatkan OAuth Access Token menggunakan Google Service Account JWT
+     * Dapatkan Access Token yang siap dipakai (Prioritas 1: OAuth User Token, Prioritas 2: Service Account JWT)
      */
     public function getAccessToken(): ?string
     {
+        // 1. Cek otorisasi Akun Google Pribadi (OAuth 2.0 User Token)
+        $userToken = $this->getOAuthAccessToken();
+        if ($userToken) {
+            return $userToken;
+        }
+
+        // 2. Fallback ke Google Service Account JWT
         $cred = $this->getServiceAccountCredentials();
         if (!$cred) {
             return null;
@@ -409,7 +390,7 @@ class GoogleDriveBackupService
     }
 
     /**
-     * Generate OAuth Access Token dari array credentials
+     * Generate OAuth Access Token dari array Service Account credentials via JWT
      */
     public function getAccessTokenForCredentials(array $cred): ?string
     {
@@ -447,6 +428,271 @@ class GoogleDriveBackupService
         return $response->json('access_token');
     }
 
+    // =========================================================================
+    // 3. API OPERASIONAL GOOGLE DRIVE DENGAN DUKUNGAN SHARED DRIVE (supportsAllDrives)
+    // =========================================================================
+
+    /**
+     * Periksa apakah target folder dapat diakses dan ditulis oleh token
+     */
+    public function checkTargetFolderAccess(string $token, string $folderId): array
+    {
+        $resp = Http::withToken($token)->get("https://www.googleapis.com/drive/v3/files/{$folderId}?supportsAllDrives=true&fields=id,name,capabilities,trashed,driveId,shared");
+
+        if (!$resp->successful()) {
+            return [
+                'accessible'       => false,
+                'can_add_children' => false,
+                'status_code'      => $resp->status(),
+                'error'            => $resp->json('error.message') ?? $resp->body(),
+                'is_shared_drive'  => false,
+            ];
+        }
+
+        $body = $resp->json();
+        $canAdd = (bool) ($body['capabilities']['canAddChildren'] ?? false);
+        $isSharedDrive = !empty($body['driveId']);
+
+        return [
+            'accessible'       => true,
+            'name'             => $body['name'] ?? 'Target Folder',
+            'can_add_children' => $canAdd,
+            'is_shared_drive'  => $isSharedDrive,
+        ];
+    }
+
+    /**
+     * Periksa apakah folder periode bulan & tahun sudah pernah dicadangkan di Google Drive target
+     */
+    public function checkMonthFolderStatus(int $year, int $month): array
+    {
+        $token = $this->getAccessToken();
+        if (!$token) {
+            return [
+                'configured' => false,
+                'exists'     => false,
+                'message'    => 'Kredensial Google Service Account atau OAuth belum dikonfigurasi.',
+            ];
+        }
+
+        $namaBulan = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+        ][$month] ?? (string)$month;
+
+        $targetFolderId = $this->getTargetFolderId();
+        $folderName = "Periode {$namaBulan} {$year}";
+        $escapedName = str_replace("'", "\\'", $folderName);
+        $query = "name = '{$escapedName}' and '{$targetFolderId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
+
+        $searchResp = Http::withToken($token)->get('https://www.googleapis.com/drive/v3/files', [
+            'q'                         => $query,
+            'supportsAllDrives'         => 'true',
+            'includeItemsFromAllDrives' => 'true',
+            'corpora'                   => 'allDrives',
+            'fields'                    => 'files(id, name, createdTime, modifiedTime, webViewLink)',
+        ]);
+
+        if ($searchResp->successful()) {
+            $files = $searchResp->json('files', []);
+            if (!empty($files) && isset($files[0]['id'])) {
+                $file = $files[0];
+                $modified = isset($file['modifiedTime']) ? date('d/m/Y H:i', strtotime($file['modifiedTime'])) : null;
+                $created  = isset($file['createdTime']) ? date('d/m/Y H:i', strtotime($file['createdTime'])) : null;
+
+                return [
+                    'configured'        => true,
+                    'exists'            => true,
+                    'folder_id'         => $file['id'],
+                    'folder_name'       => $file['name'],
+                    'created_time'      => $created,
+                    'modified_time'     => $modified,
+                    'drive_url'         => $file['webViewLink'] ?? "https://drive.google.com/drive/folders/{$file['id']}",
+                    'target_folder_url' => $this->getTargetFolderUrl(),
+                    'year'              => $year,
+                    'month'             => $month,
+                    'nama_bulan'        => $namaBulan,
+                ];
+            }
+        }
+
+        return [
+            'configured'        => true,
+            'exists'            => false,
+            'folder_name'       => $folderName,
+            'target_folder_url' => $this->getTargetFolderUrl(),
+            'year'              => $year,
+            'month'             => $month,
+            'nama_bulan'        => $namaBulan,
+        ];
+    }
+
+    /**
+     * Buat file arsip ZIP siap unggah ke Google Drive (Tersusun rapi per unit dan lembar bukti PDF resmi).
+     */
+    public function createGoogleDriveZipArchive(int $year, int $month, ?string $lantai = null): string
+    {
+        $namaBulan = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+        ][$month] ?? (string)$month;
+
+        $tenantQuery = Tenant::where('is_active', true);
+        if (!empty($lantai) && $lantai !== 'all') {
+            $tenantQuery->where('lantai', $lantai);
+        }
+        $tenants = $tenantQuery->orderByRaw('CAST(lantai AS UNSIGNED), lantai, nomor_unit')->get();
+
+        $energyReadings = TenantEnergyReading::with('user')
+            ->where('periode_tahun', $year)
+            ->where('periode_bulan', $month)
+            ->get()
+            ->groupBy('tenant_id');
+
+        $waterReadings = TenantWaterReading::with('user')
+            ->where('periode_tahun', $year)
+            ->where('periode_bulan', $month)
+            ->get()
+            ->keyBy('tenant_id');
+
+        $tempFile = tempnam(sys_get_temp_dir(), 'gdrive_kpr_backup_');
+        $zip = new ZipArchive();
+
+        if ($zip->open($tempFile, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+            throw new \RuntimeException('Gagal membuat file arsip ZIP untuk Google Drive.');
+        }
+
+        $rootFolderName = "Periode {$namaBulan} {$year}";
+        $manifestRows = [];
+        $manifestRows[] = [
+            'No',
+            'Lantai',
+            'Nomor Unit',
+            'Nama Tenant',
+            'No Seri Meter Listrik',
+            'Stand Akhir Listrik (kWh)',
+            'Pemakaian Listrik (kWh)',
+            'No Seri Meter Air',
+            'Stand Akhir Air (m3)',
+            'Pemakaian Air (m3)',
+            'Petugas Pencatat',
+            'Tanggal Catat',
+            'File Dokumen PDF Bukti',
+            'Ada Foto Listrik',
+            'Ada Foto Air',
+        ];
+
+        $no = 1;
+
+        foreach ($tenants as $t) {
+            $tEnergies = $energyReadings->get($t->id, collect());
+            $regE = $tEnergies->firstWhere('meter_type', 'regular') ?? $tEnergies->where('meter_type', '!=', 'ev')->first() ?? $tEnergies->first();
+            $evE  = $tEnergies->firstWhere('meter_type', 'ev') ?? $tEnergies->firstWhere('meter_type', 'ev_charger');
+            $w    = $waterReadings->get($t->id);
+
+            // Nama subfolder unit yang rapi dan konsisten dengan Google Drive
+            $unitCode = trim(($t->lantai ? "{$t->lantai}-" : '') . $t->nomor_unit, '-');
+            $unitFolderName = "Unit {$unitCode}";
+            $safeUnitFile = preg_replace('/[^A-Za-z0-9_\-]/', '_', $unitCode);
+            $unitFolderPath = "{$rootFolderName}/{$unitFolderName}";
+
+            // 1. Generate Dokumen PDF Lembar Bukti Fisik Meteran Resmi untuk unit ini
+            $unitPdfData = $this->pdfService->generateUnitPdf($t, $year, $month, $regE, $evE, $w);
+            $pdfFileName = "Bukti_Meteran_Unit_{$safeUnitFile}_{$namaBulan}_{$year}.pdf";
+            $zip->addFromString("{$unitFolderPath}/{$pdfFileName}", $unitPdfData);
+
+            $hasPhotoListrik = 'Tidak';
+            $hasPhotoAir = 'Tidak';
+
+            // 2. Lampirkan Foto Fisik Meteran Listrik
+            if ($regE && $regE->foto_meter) {
+                $fotoBytes = $this->getFileBytes($regE->foto_meter);
+                if (!empty($fotoBytes)) {
+                    $ext = strtolower(pathinfo($regE->foto_meter, PATHINFO_EXTENSION)) ?: 'jpg';
+                    $zip->addFromString("{$unitFolderPath}/Foto_Listrik_Unit_{$safeUnitFile}.{$ext}", $fotoBytes);
+                    $hasPhotoListrik = 'Ya';
+                }
+            }
+
+            // 3. Lampirkan Foto Fisik Meteran EV (jika ada fasilitas EV)
+            if ($t->has_ev_charger && $evE && $evE->foto_meter) {
+                $fotoBytes = $this->getFileBytes($evE->foto_meter);
+                if (!empty($fotoBytes)) {
+                    $ext = strtolower(pathinfo($evE->foto_meter, PATHINFO_EXTENSION)) ?: 'jpg';
+                    $zip->addFromString("{$unitFolderPath}/Foto_EV_Unit_{$safeUnitFile}.{$ext}", $fotoBytes);
+                }
+            }
+
+            // 4. Lampirkan Foto Fisik Water Meter (Air)
+            if ($w && $w->foto_meter) {
+                $fotoBytes = $this->getFileBytes($w->foto_meter);
+                if (!empty($fotoBytes)) {
+                    $ext = strtolower(pathinfo($w->foto_meter, PATHINFO_EXTENSION)) ?: 'jpg';
+                    $zip->addFromString("{$unitFolderPath}/Foto_Water_Meter_Unit_{$safeUnitFile}.{$ext}", $fotoBytes);
+                    $hasPhotoAir = 'Ya';
+                }
+            }
+
+            $petugas = $regE?->user?->name ?? $evE?->user?->name ?? $w?->user?->name ?? 'Teknisi Engineering';
+            $tgl = $regE?->tanggal_catat?->format('d/m/Y') ?? $w?->tanggal_catat?->format('d/m/Y') ?? '-';
+
+            $manifestRows[] = [
+                $no++,
+                $t->lantai,
+                $t->nomor_unit,
+                $t->nama_tenant,
+                $t->nomor_meter_listrik ?: '-',
+                $regE ? number_format($regE->stand_akhir, 2, ',', '.') : '-',
+                $regE ? number_format($regE->pemakaian, 2, ',', '.') : '-',
+                $t->nomor_meter_air ?: '-',
+                $w ? number_format($w->stand_akhir, 3, ',', '.') : '-',
+                $w ? number_format($w->pemakaian, 3, ',', '.') : '-',
+                $petugas,
+                $tgl,
+                "{$unitFolderName}/{$pdfFileName}",
+                $hasPhotoListrik,
+                $hasPhotoAir,
+            ];
+        }
+
+        // 5. Tambahkan Rekap CSV Manifest
+        $csvBuffer = fopen('php://temp', 'r+');
+        foreach ($manifestRows as $row) {
+            fputcsv($csvBuffer, $row);
+        }
+        rewind($csvBuffer);
+        $manifestContent = stream_get_contents($csvBuffer);
+        fclose($csvBuffer);
+
+        $zip->addFromString("{$rootFolderName}/MANIFEST_REKAP_{$namaBulan}_{$year}.csv", $manifestContent);
+
+        // 6. Tambahkan Petunjuk / README Google Drive
+        $targetUrl = $this->getTargetFolderUrl();
+        $targetId  = $this->getTargetFolderId();
+        $readme = "ARSIP BACKUP METERAN LISTRIK & AIR TENANT KE GOOGLE DRIVE\r\n"
+            . "Periode       : {$namaBulan} {$year}\r\n"
+            . "Total Unit    : " . count($tenants) . " Unit\r\n"
+            . "Target Folder : Google Drive [{$targetId}]\r\n"
+            . "Link Folder   : {$targetUrl}\r\n"
+            . "=========================================================================\r\n"
+            . "STRUKTUR FILE DALAM FOLDER:\r\n"
+            . "- Folder utama '{$rootFolderName}' dapat langsung diunggah / di-drag & drop ke Google Drive.\r\n"
+            . "- Di dalam folder utama, setiap unit telah tersusun rapi dalam subfolder tersendiri.\r\n"
+            . "- Setiap subfolder unit berisi:\r\n"
+            . "  1. Dokumen resmi 'Bukti_Meteran_Unit_[Unit]_[Bulan]_[Tahun].pdf' dengan format standar PDF.\r\n"
+            . "  2. File foto fisik meteran listrik (Foto_Listrik_Unit_[Unit].jpg)\r\n"
+            . "  3. File foto fisik meteran air (Foto_Water_Meter_Unit_[Unit].jpg)\r\n"
+            . "  4. File foto EV Charger jika unit memiliki fasilitas EV.\r\n"
+            . "=========================================================================\r\n";
+        $zip->addFromString("{$rootFolderName}/README_GOOGLE_DRIVE.txt", $readme);
+
+        $zip->close();
+
+        return $tempFile;
+    }
+
     /**
      * Inisialisasi Sesi Backup Google Drive:
      * Buat folder periode di Google Drive dan siapkan list unit ID untuk proses batch
@@ -455,13 +701,18 @@ class GoogleDriveBackupService
     {
         $token = $this->getAccessToken();
         if (!$token) {
-            throw new \RuntimeException('Kredensial Service Account Google Drive belum dikonfigurasi.');
+            throw new \RuntimeException('Kredensial Google Service Account atau OAuth belum dikonfigurasi.');
         }
 
         $targetFolderId = $this->getTargetFolderId();
         $targetAccess = $this->checkTargetFolderAccess($token, $targetFolderId);
 
         if (!$targetAccess['accessible']) {
+            $oauthUser = $this->getOAuthUser();
+            if ($oauthUser) {
+                throw new \RuntimeException("Target folder Google Drive (ID: {$targetFolderId}) tidak dapat diakses oleh akun Google Anda ({$oauthUser['email']}). Pastikan akun Anda memiliki akses ke folder tersebut.");
+            }
+
             $cred = $this->getServiceAccountCredentials();
             $email = $cred['client_email'] ?? 'Service Account Anda';
             throw new \RuntimeException("Target folder Google Drive belum dibagikan ke email: {$email}. Harap bagikan (Share) folder Google Drive (ID: {$targetFolderId}) ke email tersebut sebagai Editor.");
@@ -492,17 +743,18 @@ class GoogleDriveBackupService
             'target_folder_url' => $this->getTargetFolderUrl(),
             'total_units'       => $tenants->count(),
             'tenant_ids'        => $tenants->pluck('id')->values()->all(),
+            'is_shared_drive'   => $targetAccess['is_shared_drive'] ?? false,
         ];
     }
 
     /**
-     * Proses Batch Backup Google Drive (misal per 3 - 5 unit per request agar anti-timeout)
+     * Proses Batch Backup Google Drive (per 5 unit per request agar anti-timeout)
      */
     public function processDriveBackupBatch(int $year, int $month, string $monthFolderId, array $tenantIds): array
     {
         $token = $this->getAccessToken();
         if (!$token) {
-            throw new \RuntimeException('Kredensial Service Account Google Drive belum dikonfigurasi.');
+            throw new \RuntimeException('Kredensial Service Account Google Drive atau OAuth belum dikonfigurasi.');
         }
 
         $tenants = Tenant::whereIn('id', $tenantIds)->get();
@@ -613,7 +865,7 @@ class GoogleDriveBackupService
     {
         $token = $this->getAccessToken();
         if (!$token) {
-            throw new \RuntimeException('Kredensial Service Account Google Drive belum dikonfigurasi.');
+            throw new \RuntimeException('Kredensial Service Account Google Drive atau OAuth belum dikonfigurasi.');
         }
 
         $namaBulan = [
@@ -696,9 +948,12 @@ class GoogleDriveBackupService
     {
         $query = "'{$folderId}' in parents and trashed = false";
         $resp = Http::withToken($token)->get('https://www.googleapis.com/drive/v3/files', [
-            'q'        => $query,
-            'fields'   => 'files(id, name)',
-            'pageSize' => 100,
+            'q'                         => $query,
+            'supportsAllDrives'         => 'true',
+            'includeItemsFromAllDrives' => 'true',
+            'corpora'                   => 'allDrives',
+            'fields'                    => 'files(id, name)',
+            'pageSize'                  => 100,
         ]);
 
         $fileMap = [];
@@ -714,7 +969,7 @@ class GoogleDriveBackupService
     }
 
     /**
-     * Cari atau buat folder di Google Drive
+     * Cari atau buat folder di Google Drive (Mendukung Shared Drive & My Drive)
      */
     protected function findOrCreateDriveFolder(string $token, string $folderName, string $parentId): string
     {
@@ -722,8 +977,11 @@ class GoogleDriveBackupService
         $query = "name = '{$escapedName}' and '{$parentId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
 
         $searchResp = Http::withToken($token)->get('https://www.googleapis.com/drive/v3/files', [
-            'q'      => $query,
-            'fields' => 'files(id, name)',
+            'q'                         => $query,
+            'supportsAllDrives'         => 'true',
+            'includeItemsFromAllDrives' => 'true',
+            'corpora'                   => 'allDrives',
+            'fields'                    => 'files(id, name)',
         ]);
 
         if ($searchResp->successful()) {
@@ -734,11 +992,13 @@ class GoogleDriveBackupService
         }
 
         // Jika belum ada, buat baru
-        $createResp = Http::withToken($token)->post('https://www.googleapis.com/drive/v3/files', [
-            'name'     => $folderName,
-            'mimeType' => 'application/vnd.google-apps.folder',
-            'parents'  => [$parentId],
-        ]);
+        $createResp = Http::withToken($token)
+            ->asJson()
+            ->post('https://www.googleapis.com/drive/v3/files?supportsAllDrives=true', [
+                'name'     => $folderName,
+                'mimeType' => 'application/vnd.google-apps.folder',
+                'parents'  => [$parentId],
+            ]);
 
         if (!$createResp->successful()) {
             throw new \RuntimeException('Gagal membuat folder di Google Drive: ' . $createResp->body());
@@ -748,69 +1008,71 @@ class GoogleDriveBackupService
     }
 
     /**
-     * Upload atau Update berkas ke Google Drive (Anti-duplikat & Teruji 100%)
+     * Upload atau Update berkas ke Google Drive (Anti-duplikat & Mendukung Shared Drive)
      * Menggunakan Google Drive API v3:
-     * 1. Jika belum ada, buat entri metadata file via POST /drive/v3/files
-     * 2. Unggah konten biner berkas via PATCH /upload/drive/v3/files/{id}?uploadType=media
-     * 3. Jika file sudah ada, langsung perbarui kontennya secara in-place (tidak membuat file ganda)
+     * - Jika file sudah ada: langsung perbarui via PATCH /upload/drive/v3/files/{id}?uploadType=media&supportsAllDrives=true
+     * - Jika file baru: buat dan unggah via POST /upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true
      */
     public function uploadFileToDrive(string $token, string $fileName, string $mimeType, string $content, string $parentId, ?string $existingFileId = null): string
     {
         $fileId = $existingFileId;
 
-        // 1. Jika file belum ada di Google Drive, buat metadata berkas baru di dalam folder parent
-        if (empty($fileId)) {
-            $createResp = Http::withToken($token)
-                ->asJson()
-                ->post('https://www.googleapis.com/drive/v3/files', [
-                    'name'    => $fileName,
-                    'parents' => [$parentId],
-                ]);
+        // 1. Jika file sudah ada di Google Drive, perbarui kontennya secara in-place (PATCH)
+        if (!empty($fileId)) {
+            $updateResp = Http::withToken($token)
+                ->withHeaders([
+                    'Content-Type' => $mimeType,
+                ])
+                ->withBody($content, $mimeType)
+                ->patch("https://www.googleapis.com/upload/drive/v3/files/{$fileId}?uploadType=media&supportsAllDrives=true");
 
-            if (!$createResp->successful()) {
-                throw new \RuntimeException("Gagal membuat metadata berkas '{$fileName}' di Google Drive: " . $createResp->body());
+            if ($updateResp->successful()) {
+                return $fileId;
             }
 
-            $fileId = $createResp->json('id');
-            if (empty($fileId)) {
-                throw new \RuntimeException("Gagal mendapatkan File ID dari Google Drive untuk berkas '{$fileName}'.");
+            // Jika error 404 (file sebelumnya terhapus di Drive), buat ulang di bawah
+            if ($updateResp->status() === 404) {
+                $fileId = null;
+            } else {
+                $errBody = $updateResp->body();
+                if (str_contains($errBody, 'storageQuotaExceeded') || str_contains($errBody, 'Service Accounts do not have storage quota')) {
+                    throw new \RuntimeException("Google Drive Quota Limit (403): Service Accounts tidak memiliki kuota di Google Drive personal (@gmail.com). Silakan gunakan Google Shared Drive (Drive Bersama), atau Hubungkan Akun Google Pribadi (OAuth), atau gunakan tombol 'Unduh Folder Periode (.zip)'.");
+                }
+                throw new \RuntimeException("Gagal memperbarui berkas '{$fileName}' ke Google Drive (Status {$updateResp->status()}): " . $errBody);
             }
         }
 
-        // 2. Unggah isi konten berkas ke File ID tersebut menggunakan endpoint media upload langsung
+        // 2. Buat berkas baru via single-step Multipart Upload
+        $boundary = 'kpr_boundary_' . md5(uniqid($fileName, true));
+        $metadataJson = json_encode([
+            'name'    => $fileName,
+            'parents' => [$parentId],
+        ]);
+
+        $multipartBody = "--{$boundary}\r\n"
+            . "Content-Type: application/json; charset=UTF-8\r\n\r\n"
+            . $metadataJson . "\r\n"
+            . "--{$boundary}\r\n"
+            . "Content-Type: {$mimeType}\r\n\r\n"
+            . $content . "\r\n"
+            . "--{$boundary}--";
+
         $uploadResp = Http::withToken($token)
             ->withHeaders([
-                'Content-Type' => $mimeType,
+                'Content-Type' => 'multipart/related; boundary=' . $boundary,
             ])
-            ->withBody($content, $mimeType)
-            ->patch("https://www.googleapis.com/upload/drive/v3/files/{$fileId}?uploadType=media");
+            ->withBody($multipartBody, 'multipart/related; boundary=' . $boundary)
+            ->post("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true");
 
         if (!$uploadResp->successful()) {
-            // Coba fallback menggunakan multipart upload yang valid
-            $boundary = 'kpr_boundary_' . md5(uniqid($fileName, true));
-            $metadataJson = json_encode(['name' => $fileName]);
-
-            $multipartBody = "--{$boundary}\r\n"
-                . "Content-Type: application/json; charset=UTF-8\r\n\r\n"
-                . $metadataJson . "\r\n"
-                . "--{$boundary}\r\n"
-                . "Content-Type: {$mimeType}\r\n\r\n"
-                . $content . "\r\n"
-                . "--{$boundary}--";
-
-            $fallbackResp = Http::withToken($token)
-                ->withHeaders([
-                    'Content-Type' => 'multipart/related; boundary=' . $boundary,
-                ])
-                ->withBody($multipartBody, 'multipart/related; boundary=' . $boundary)
-                ->patch("https://www.googleapis.com/upload/drive/v3/files/{$fileId}?uploadType=multipart");
-
-            if (!$fallbackResp->successful()) {
-                throw new \RuntimeException("Gagal mengunggah konten berkas '{$fileName}' ke Google Drive (Status {$uploadResp->status()}): " . $uploadResp->body());
+            $errBody = $uploadResp->body();
+            if (str_contains($errBody, 'storageQuotaExceeded') || str_contains($errBody, 'Service Accounts do not have storage quota')) {
+                throw new \RuntimeException("Google Drive Quota Limit (403): Service Accounts tidak memiliki kuota di Google Drive personal (@gmail.com). Silakan gunakan Google Shared Drive (Drive Bersama), atau Hubungkan Akun Google Pribadi (OAuth), atau gunakan tombol 'Unduh Folder Periode (.zip)'.");
             }
+            throw new \RuntimeException("Gagal mengunggah berkas '{$fileName}' ke Google Drive (Status {$uploadResp->status()}): " . $errBody);
         }
 
-        return $fileId;
+        return $uploadResp->json('id') ?: '';
     }
 
     /**

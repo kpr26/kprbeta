@@ -942,6 +942,8 @@ class BillingHubController extends Controller
     public function getGoogleDriveStatus(GoogleDriveBackupService $driveService)
     {
         $cred = $driveService->getServiceAccountCredentials();
+        $oauthUser = $driveService->getOAuthUser();
+        $oauthClient = $driveService->getOAuthClientCredentials();
 
         return response()->json([
             'folder_id'              => $driveService->getTargetFolderId(),
@@ -949,6 +951,101 @@ class BillingHubController extends Controller
             'is_configured'          => $driveService->isApiConfigured(),
             'service_account_email'  => $cred['client_email'] ?? null,
             'project_id'             => $cred['project_id'] ?? null,
+            'is_oauth_connected'     => $driveService->isOAuthConnected(),
+            'oauth_user_email'       => $oauthUser['email'] ?? null,
+            'oauth_user_name'        => $oauthUser['name'] ?? null,
+            'oauth_client_id'        => $oauthClient['client_id'] ?? null,
+            'has_oauth_client'       => !empty($oauthClient['client_id']),
+        ]);
+    }
+
+    /**
+     * Simpan Kredensial OAuth Client ID & Secret
+     */
+    public function saveGoogleOAuthClient(Request $request, GoogleDriveBackupService $driveService)
+    {
+        if (! Auth::user()->isSuperAdmin()) {
+            return response()->json(['success' => false, 'message' => 'Hanya Super Admin yang diizinkan.'], 403);
+        }
+
+        $clientId = trim((string) $request->input('client_id'));
+        $clientSecret = trim((string) $request->input('client_secret'));
+
+        if (empty($clientId) || empty($clientSecret)) {
+            return response()->json(['success' => false, 'message' => 'Client ID dan Client Secret wajib diisi.'], 422);
+        }
+
+        $driveService->saveOAuthClientCredentials($clientId, $clientSecret);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Kredensial OAuth Client ID berhasil disimpan. Silakan klik Hubungkan Akun Google.',
+        ]);
+    }
+
+    /**
+     * Redirect ke halaman login otorisasi Google OAuth 2.0
+     */
+    public function redirectToGoogleOAuth(Request $request, GoogleDriveBackupService $driveService)
+    {
+        if (! Auth::user()->isSuperAdmin()) {
+            abort(403, 'Hanya Super Admin yang diizinkan.');
+        }
+
+        if ($request->filled('client_id') && $request->filled('client_secret')) {
+            $driveService->saveOAuthClientCredentials($request->input('client_id'), $request->input('client_secret'));
+        }
+
+        try {
+            $redirectUri = route('billing.photos.gdrive-oauth-callback');
+            $authUrl = $driveService->getOAuthAuthUrl($redirectUri);
+            return redirect()->away($authUrl);
+        } catch (\Throwable $e) {
+            return redirect()->route('billing.photos')->with('error', 'Gagal memulai otentikasi Google: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Callback dari Google OAuth 2.0 setelah pengguna menyetujui izin Drive
+     */
+    public function handleGoogleOAuthCallback(Request $request, GoogleDriveBackupService $driveService)
+    {
+        if (! Auth::user()->isSuperAdmin()) {
+            abort(403, 'Hanya Super Admin yang diizinkan.');
+        }
+
+        if ($request->filled('error')) {
+            return redirect()->route('billing.photos')->with('error', 'Otentikasi Google dibatalkan atau ditolak: ' . $request->input('error'));
+        }
+
+        $code = $request->input('code');
+        if (empty($code)) {
+            return redirect()->route('billing.photos')->with('error', 'Kode otorisasi Google tidak ditemukan.');
+        }
+
+        try {
+            $redirectUri = route('billing.photos.gdrive-oauth-callback');
+            $res = $driveService->exchangeOAuthCode($code, $redirectUri);
+            return redirect()->route('billing.photos', ['open_gdrive' => 1])->with('success', $res['message']);
+        } catch (\Throwable $e) {
+            return redirect()->route('billing.photos')->with('error', 'Gagal menghubungkan Akun Google: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Putuskan koneksi Akun Google Pribadi (OAuth)
+     */
+    public function disconnectGoogleOAuth(GoogleDriveBackupService $driveService)
+    {
+        if (! Auth::user()->isSuperAdmin()) {
+            return response()->json(['success' => false, 'message' => 'Hanya Super Admin yang diizinkan.'], 403);
+        }
+
+        $driveService->disconnectOAuth();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Koneksi Akun Google Pribadi (OAuth) berhasil diputuskan.',
         ]);
     }
 
