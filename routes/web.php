@@ -334,6 +334,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/photos/gdrive-zip', [BillingHubController::class, 'downloadGoogleDriveZip'])->name('photos.gdrive-zip');
         Route::post('/photos/gdrive-sync', [BillingHubController::class, 'syncGoogleDrive'])->name('photos.gdrive-sync');
         Route::get('/photos/gdrive-status', [BillingHubController::class, 'getGoogleDriveStatus'])->name('photos.gdrive-status');
+        Route::get('/photos/gdrive-check-folder', [BillingHubController::class, 'checkGoogleDriveFolder'])->name('photos.gdrive-check-folder');
         Route::post('/photos/gdrive-credentials', [BillingHubController::class, 'saveGoogleDriveCredentials'])->name('photos.gdrive-credentials');
         Route::post('/photos/gdrive-credentials/delete', [BillingHubController::class, 'deleteGoogleDriveCredentials'])->name('photos.gdrive-credentials.delete');
         Route::post('/photos/gdrive-init', [BillingHubController::class, 'initGoogleDriveSync'])->name('photos.gdrive-init');

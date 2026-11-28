@@ -1010,6 +1010,32 @@ class BillingHubController extends Controller
     }
 
     /**
+     * Cek Status Apakah Folder Periode Bulan & Tahun Ini Sudah Ada di Google Drive (Konfirmasi Anti-Duplikat)
+     */
+    public function checkGoogleDriveFolder(Request $request, GoogleDriveBackupService $driveService)
+    {
+        if (! Auth::user()->isSuperAdmin()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Hanya Super Admin yang diizinkan memeriksa status folder Google Drive.',
+            ], 403);
+        }
+
+        $year  = (int) $request->input('year', now()->year);
+        $month = (int) $request->input('month', now()->month);
+
+        try {
+            $status = $driveService->checkMonthFolderStatus($year, $month);
+            return response()->json(array_merge(['success' => true], $status));
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal memeriksa folder di Google Drive: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
      * Step 1: Inisialisasi Sesi Backup Google Drive (Buat Folder Periode)
      */
     public function initGoogleDriveSync(Request $request, GoogleDriveBackupService $driveService)

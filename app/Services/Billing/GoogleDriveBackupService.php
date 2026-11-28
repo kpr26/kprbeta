@@ -168,6 +168,70 @@ class GoogleDriveBackupService
     }
 
     /**
+     * Periksa apakah folder periode bulan & tahun sudah pernah dicadangkan di Google Drive target
+     */
+    public function checkMonthFolderStatus(int $year, int $month): array
+    {
+        $token = $this->getAccessToken();
+        if (!$token) {
+            return [
+                'configured' => false,
+                'exists'     => false,
+                'message'    => 'Kredensial Google Service Account belum dikonfigurasi.',
+            ];
+        }
+
+        $namaBulan = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+        ][$month] ?? (string)$month;
+
+        $targetFolderId = $this->getTargetFolderId();
+        $folderName = "Periode {$namaBulan} {$year}";
+        $escapedName = str_replace("'", "\\'", $folderName);
+        $query = "name = '{$escapedName}' and '{$targetFolderId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
+
+        $searchResp = Http::withToken($token)->get('https://www.googleapis.com/drive/v3/files', [
+            'q'      => $query,
+            'fields' => 'files(id, name, createdTime, modifiedTime, webViewLink)',
+        ]);
+
+        if ($searchResp->successful()) {
+            $files = $searchResp->json('files', []);
+            if (!empty($files) && isset($files[0]['id'])) {
+                $file = $files[0];
+                $modified = isset($file['modifiedTime']) ? date('d/m/Y H:i', strtotime($file['modifiedTime'])) : null;
+                $created  = isset($file['createdTime']) ? date('d/m/Y H:i', strtotime($file['createdTime'])) : null;
+
+                return [
+                    'configured'        => true,
+                    'exists'            => true,
+                    'folder_id'         => $file['id'],
+                    'folder_name'       => $file['name'],
+                    'created_time'      => $created,
+                    'modified_time'     => $modified,
+                    'drive_url'         => $file['webViewLink'] ?? "https://drive.google.com/drive/folders/{$file['id']}",
+                    'target_folder_url' => $this->getTargetFolderUrl(),
+                    'year'              => $year,
+                    'month'             => $month,
+                    'nama_bulan'        => $namaBulan,
+                ];
+            }
+        }
+
+        return [
+            'configured'        => true,
+            'exists'            => false,
+            'folder_name'       => $folderName,
+            'target_folder_url' => $this->getTargetFolderUrl(),
+            'year'              => $year,
+            'month'             => $month,
+            'nama_bulan'        => $namaBulan,
+        ];
+    }
+
+    /**
      * Buat file arsip ZIP siap unggah ke Google Drive.
      */
     public function createGoogleDriveZipArchive(int $year, int $month, ?string $lantai = null): string
@@ -477,11 +541,14 @@ class GoogleDriveBackupService
             $unitFolderName = "Unit {$unitCode}";
             $unitFolderId = $this->findOrCreateDriveFolder($token, $unitFolderName, $monthFolderId);
 
+            // Dapatkan daftar file yang sudah ada dalam folder unit ini (anti double/duplicate)
+            $existingFiles = $this->getExistingFilesInFolder($token, $unitFolderId);
+
             // 1. Upload Lembar Bukti PDF Unit
             $pdfData = $this->pdfService->generateUnitPdf($t, $year, $month, $regE, $evE, $w);
             $safeUnitFile = preg_replace('/[^A-Za-z0-9_\-]/', '_', $unitCode);
             $pdfName = "Bukti_Meteran_Unit_{$safeUnitFile}_{$namaBulan}_{$year}.pdf";
-            $this->uploadFileToDrive($token, $pdfName, 'application/pdf', $pdfData, $unitFolderId);
+            $this->uploadFileToDrive($token, $pdfName, 'application/pdf', $pdfData, $unitFolderId, $existingFiles[$pdfName] ?? null);
             $filesCount++;
 
             // 2. Upload Foto Listrik jika ada
@@ -490,7 +557,8 @@ class GoogleDriveBackupService
                 if ($fotoPath && file_exists($fotoPath)) {
                     $ext = pathinfo($fotoPath, PATHINFO_EXTENSION) ?: 'jpg';
                     $mime = ($ext === 'png') ? 'image/png' : 'image/jpeg';
-                    $this->uploadFileToDrive($token, "Foto_Listrik_Unit_{$safeUnitFile}.{$ext}", $mime, file_get_contents($fotoPath), $unitFolderId);
+                    $fotoName = "Foto_Listrik_Unit_{$safeUnitFile}.{$ext}";
+                    $this->uploadFileToDrive($token, $fotoName, $mime, file_get_contents($fotoPath), $unitFolderId, $existingFiles[$fotoName] ?? null);
                     $filesCount++;
                 }
             }
@@ -501,7 +569,8 @@ class GoogleDriveBackupService
                 if ($fotoPath && file_exists($fotoPath)) {
                     $ext = pathinfo($fotoPath, PATHINFO_EXTENSION) ?: 'jpg';
                     $mime = ($ext === 'png') ? 'image/png' : 'image/jpeg';
-                    $this->uploadFileToDrive($token, "Foto_EV_Unit_{$safeUnitFile}.{$ext}", $mime, file_get_contents($fotoPath), $unitFolderId);
+                    $fotoName = "Foto_EV_Unit_{$safeUnitFile}.{$ext}";
+                    $this->uploadFileToDrive($token, $fotoName, $mime, file_get_contents($fotoPath), $unitFolderId, $existingFiles[$fotoName] ?? null);
                     $filesCount++;
                 }
             }
@@ -512,7 +581,8 @@ class GoogleDriveBackupService
                 if ($fotoPath && file_exists($fotoPath)) {
                     $ext = pathinfo($fotoPath, PATHINFO_EXTENSION) ?: 'jpg';
                     $mime = ($ext === 'png') ? 'image/png' : 'image/jpeg';
-                    $this->uploadFileToDrive($token, "Foto_Water_Meter_Unit_{$safeUnitFile}.{$ext}", $mime, file_get_contents($fotoPath), $unitFolderId);
+                    $fotoName = "Foto_Water_Meter_Unit_{$safeUnitFile}.{$ext}";
+                    $this->uploadFileToDrive($token, $fotoName, $mime, file_get_contents($fotoPath), $unitFolderId, $existingFiles[$fotoName] ?? null);
                     $filesCount++;
                 }
             }
@@ -599,13 +669,40 @@ class GoogleDriveBackupService
         $manifestContent = stream_get_contents($csvBuffer);
         fclose($csvBuffer);
 
-        $this->uploadFileToDrive($token, "MANIFEST_REKAP_{$namaBulan}_{$year}.csv", 'text/csv', $manifestContent, $monthFolderId);
+        $existingFiles = $this->getExistingFilesInFolder($token, $monthFolderId);
+        $manifestName = "MANIFEST_REKAP_{$namaBulan}_{$year}.csv";
+        $this->uploadFileToDrive($token, $manifestName, 'text/csv', $manifestContent, $monthFolderId, $existingFiles[$manifestName] ?? null);
 
         return [
             'success'   => true,
             'message'   => "Seluruh bukti foto dan PDF meteran {$tenants->count()} unit berhasil dicadangkan ke Google Drive!",
             'drive_url' => "https://drive.google.com/drive/folders/{$monthFolderId}",
         ];
+    }
+
+    /**
+     * Dapatkan daftar file yang sudah ada dalam folder Google Drive (Key: Nama File, Value: ID File)
+     * Digunakan untuk update berkas in-place agar tidak terjadi duplikasi file/folder di Google Drive.
+     */
+    public function getExistingFilesInFolder(string $token, string $folderId): array
+    {
+        $query = "'{$folderId}' in parents and trashed = false";
+        $resp = Http::withToken($token)->get('https://www.googleapis.com/drive/v3/files', [
+            'q'        => $query,
+            'fields'   => 'files(id, name)',
+            'pageSize' => 100,
+        ]);
+
+        $fileMap = [];
+        if ($resp->successful()) {
+            foreach ($resp->json('files', []) as $f) {
+                if (!empty($f['name']) && !empty($f['id'])) {
+                    $fileMap[$f['name']] = $f['id'];
+                }
+            }
+        }
+
+        return $fileMap;
     }
 
     /**
@@ -643,14 +740,41 @@ class GoogleDriveBackupService
     }
 
     /**
-     * Upload file ke Google Drive menggunakan multipart upload
+     * Upload atau Update file ke Google Drive menggunakan multipart upload (Anti-duplikat)
      */
-    protected function uploadFileToDrive(string $token, string $fileName, string $mimeType, string $content, string $parentId): ?string
+    protected function uploadFileToDrive(string $token, string $fileName, string $mimeType, string $content, string $parentId, ?string $existingFileId = null): ?string
     {
         $boundary = '-------314159265358979323846';
         $delimiter = "\r\n--" . $boundary . "\r\n";
         $closeDelimiter = "\r\n--" . $boundary . "--";
 
+        // Jika file sudah ada, gunakan PATCH untuk update berkas agar tidak terjadi file ganda / duplikat
+        if (!empty($existingFileId)) {
+            $metadata = [
+                'name' => $fileName,
+            ];
+
+            $multipartRequestBody = $delimiter
+                . "Content-Type: application/json; charset=UTF-8\r\n\r\n"
+                . json_encode($metadata)
+                . $delimiter
+                . "Content-Type: {$mimeType}\r\n\r\n"
+                . $content
+                . $closeDelimiter;
+
+            $response = Http::withToken($token)
+                ->withHeaders([
+                    'Content-Type' => 'multipart/related; boundary=' . $boundary,
+                ])
+                ->withBody($multipartRequestBody, 'multipart/related; boundary=' . $boundary)
+                ->patch("https://www.googleapis.com/upload/drive/v3/files/{$existingFileId}?uploadType=multipart");
+
+            if ($response->successful()) {
+                return $response->json('id');
+            }
+        }
+
+        // Jika belum ada, unggah sebagai file baru (POST)
         $metadata = [
             'name'    => $fileName,
             'parents' => [$parentId],
