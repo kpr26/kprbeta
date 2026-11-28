@@ -400,15 +400,15 @@ Route::get('/cron/deploy-update/{key}', function ($key) {
     $expectedKey = config('app.cron_key', 'kprbeta-cron-secret-2026');
     abort_unless($key === $expectedKey, 403, 'Akses ditolak: Kunci Deploy tidak valid.');
 
-    $gitPull = shell_exec('git pull origin main 2>&1');
-    $gitLog  = shell_exec('git log -n 1 --oneline 2>&1');
+    $gitPull = function_exists('shell_exec') ? @shell_exec('git pull origin main 2>&1') : 'shell_exec disabled by web host (deploy via SSH/Hostinger panel)';
+    $gitLog  = function_exists('shell_exec') ? @shell_exec('git log -n 1 --oneline 2>&1') : 'N/A';
 
     Illuminate\Support\Facades\Artisan::call('optimize:clear');
     $clearOutput = Illuminate\Support\Facades\Artisan::output();
 
     return response()->json([
         'status'     => true,
-        'message'    => 'Update deployed successfully via Git Web-Hook',
+        'message'    => 'Artisan cache cleared successfully',
         'git_pull'   => trim($gitPull ?? ''),
         'git_commit' => trim($gitLog ?? ''),
         'clear'      => trim($clearOutput ?? ''),
