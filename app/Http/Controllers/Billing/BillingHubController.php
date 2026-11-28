@@ -701,7 +701,13 @@ class BillingHubController extends Controller
         $month  = (int) $request->input('month', now()->month);
         $lantai = $request->input('lantai');
 
-        $tempFile = $driveService->createGoogleDriveZipArchive($year, $month, $lantai);
+        try {
+            $tempFile = $driveService->createGoogleDriveZipArchive($year, $month, $lantai);
+        } catch (\Throwable $e) {
+            \Log::error('Gagal membuat arsip ZIP Meteran: ' . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
+            return redirect()->route('billing.photos', ['year' => $year, 'month' => $month])
+                ->with('error', 'Gagal membuat arsip ZIP: ' . $e->getMessage());
+        }
 
         $namaBulan = [1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'][$month] ?? (string)$month;
         $downloadName = "Backup_GoogleDrive_Meteran_{$namaBulan}_{$year}.zip";

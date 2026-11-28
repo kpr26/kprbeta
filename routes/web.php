@@ -395,3 +395,24 @@ Route::get('/cron/trigger-schedule/{key}', function ($key) {
     ]);
 })->name('cron.web-trigger');
 
+// ── Secure Auto-Deploy Web Trigger (Pull Latest Git & Clear Caches) ──
+Route::get('/cron/deploy-update/{key}', function ($key) {
+    $expectedKey = config('app.cron_key', 'kprbeta-cron-secret-2026');
+    abort_unless($key === $expectedKey, 403, 'Akses ditolak: Kunci Deploy tidak valid.');
+
+    $gitPull = shell_exec('git pull origin main 2>&1');
+    $gitLog  = shell_exec('git log -n 1 --oneline 2>&1');
+
+    Illuminate\Support\Facades\Artisan::call('optimize:clear');
+    $clearOutput = Illuminate\Support\Facades\Artisan::output();
+
+    return response()->json([
+        'status'     => true,
+        'message'    => 'Update deployed successfully via Git Web-Hook',
+        'git_pull'   => trim($gitPull ?? ''),
+        'git_commit' => trim($gitLog ?? ''),
+        'clear'      => trim($clearOutput ?? ''),
+        'timestamp'  => now('Asia/Jakarta')->toDateTimeString(),
+    ]);
+})->name('cron.deploy-update');
+

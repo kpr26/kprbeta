@@ -289,31 +289,34 @@ class TenantMeterPdfService
         $pdf->SetDrawColor(226, 232, 240);
         $pdf->Rect($photoBoxX, $photoBoxY, $photoBoxW, $photoH - 2, 'DF');
 
-        // Load Foto Fisik jika ada
+        // Load Foto Fisik jika ada (dioptimasi ringan agar hemat RAM dan cepat)
         $imageRendered = false;
         if ($fotoMeter) {
-            $imagePath = $this->resolveImagePath($fotoMeter);
-            if ($imagePath && file_exists($imagePath)) {
-                try {
-                    $imgInfo = @getimagesize($imagePath);
-                    if ($imgInfo && in_array($imgInfo[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG])) {
-                        $origW = $imgInfo[0];
-                        $origH = $imgInfo[1];
-                        $maxW  = $photoBoxW - 2;
-                        $maxH  = $photoH - 4;
+            $rawImagePath = $this->resolveImagePath($fotoMeter);
+            if ($rawImagePath && file_exists($rawImagePath)) {
+                $imagePath = $this->getOptimizedImageForPdf($rawImagePath);
+                if ($imagePath && file_exists($imagePath)) {
+                    try {
+                        $imgInfo = @getimagesize($imagePath);
+                        if ($imgInfo && in_array($imgInfo[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG])) {
+                            $origW = $imgInfo[0];
+                            $origH = $imgInfo[1];
+                            $maxW  = $photoBoxW - 2;
+                            $maxH  = $photoH - 4;
 
-                        // Hitung aspect ratio pas di dalam kotak foto
-                        $scale = min($maxW / $origW, $maxH / $origH);
-                        $renderW = $origW * $scale;
-                        $renderH = $origH * $scale;
-                        $renderX = $photoBoxX + ($photoBoxW - $renderW) / 2;
-                        $renderY = $photoBoxY + ($photoH - 2 - $renderH) / 2;
+                            // Hitung aspect ratio pas di dalam kotak foto
+                            $scale = min($maxW / $origW, $maxH / $origH);
+                            $renderW = $origW * $scale;
+                            $renderH = $origH * $scale;
+                            $renderX = $photoBoxX + ($photoBoxW - $renderW) / 2;
+                            $renderY = $photoBoxY + ($photoH - 2 - $renderH) / 2;
 
-                        $pdf->Image($imagePath, $renderX, $renderY, $renderW, $renderH);
-                        $imageRendered = true;
+                            $pdf->Image($imagePath, $renderX, $renderY, $renderW, $renderH);
+                            $imageRendered = true;
+                        }
+                    } catch (\Throwable $e) {
+                        $imageRendered = false;
                     }
-                } catch (\Throwable $e) {
-                    $imageRendered = false;
                 }
             }
         }
@@ -396,22 +399,148 @@ class TenantMeterPdfService
     }
 
     /**
-     * Dapatkan path fisik file foto dari disk public storage
+     * Dapatkan path fisik file foto dari berbagai kemungkinan disk/path
      */
-    protected function resolveImagePath(string $path): ?string
+    public function resolveImagePath(?string $path): ?string
     {
-        if (Storage::disk('public')->exists($path)) {
-            return Storage::disk('public')->path($path);
+        if (empty($path)) {
+            return null;
         }
-        $publicStorage = public_path('storage/' . $path);
+
+        $clean = trim($path);
+        $clean = ltrim($clean, '/\\');
+
+        if (Storage::disk('public')->exists($clean)) {
+            return Storage::disk('public')->path($clean);
+        }
+
+        if (str_starts_with($clean, 'storage/')) {
+            $sub = substr($clean, 8);
+            if (Storage::disk('public')->exists($sub)) {
+                return Storage::disk('public')->path($sub);
+            }
+        }
+
+        if (str_starts_with($clean, 'public/')) {
+            $sub = substr($clean, 7);
+            if (Storage::disk('public')->exists($sub)) {
+                return Storage::disk('public')->path($sub);
+            }
+        }
+
+        $publicStorage = public_path('storage/' . $clean);
         if (file_exists($publicStorage)) {
             return $publicStorage;
         }
-        $rawStorage = storage_path('app/public/' . $path);
+
+        $rawStorage = storage_path('app/public/' . $clean);
         if (file_exists($rawStorage)) {
             return $rawStorage;
         }
+
+        if (file_exists($clean)) {
+            return $clean;
+        }
+
         return null;
+    }
+
+    /**
+     * Optimasi ukuran gambar khusus untuk embed PDF (Downsample max 800px, 78% JPEG).
+     * Mencegah "Allowed memory size exhausted" ketika memproses ratusan foto kamera ponsel beresolusi tinggi.
+     */
+    protected function getOptimizedImageForPdf(string $originalPath): string
+    {
+        if (!extension_loaded('gd') || !file_exists($originalPath)) {
+            return $originalPath;
+        }
+
+        $imgInfo = @getimagesize($originalPath);
+        if (!$imgInfo) {
+            return $originalPath;
+        }
+
+        $origW = $imgInfo[0];
+        $origH = $imgInfo[1];
+        $type  = $imgInfo[2];
+
+        // Jika resolusi dan ukuran berkas sudah cukup ringkas, gunakan langsung
+        if ($origW <= 800 && $origH <= 800 && filesize($originalPath) < 250 * 1024) {
+            return $originalPath;
+        }
+
+        $thumbDir = storage_path('app/temp/pdf_thumbs');
+        if (!is_dir($thumbDir)) {
+            @mkdir($thumbDir, 0755, true);
+        }
+
+        $hash = md5($originalPath . filemtime($originalPath));
+        $thumbPath = $thumbDir . '/' . $hash . '.jpg';
+
+        if (file_exists($thumbPath) && filesize($thumbPath) > 0) {
+            return $thumbPath;
+        }
+
+        $maxDim = 800;
+        $scale = min($maxDim / $origW, $maxDim / $origH, 1.0);
+        $newW = max(1, (int) round($origW * $scale));
+        $newH = max(1, (int) round($origH * $scale));
+
+        $src = null;
+        if ($type === IMAGETYPE_JPEG) {
+            $src = @imagecreatefromjpeg($originalPath);
+        } elseif ($type === IMAGETYPE_PNG) {
+            $src = @imagecreatefrompng($originalPath);
+        }
+
+        if (!$src) {
+            return $originalPath;
+        }
+
+        // Koreksi orientasi EXIF jika foto diambil vertikal/portrait dari kamera HP
+        if ($type === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
+            try {
+                $exif = @exif_read_data($originalPath);
+                if (!empty($exif['Orientation'])) {
+                    switch ($exif['Orientation']) {
+                        case 3:
+                            $rotated = @imagerotate($src, 180, 0);
+                            if ($rotated) { imagedestroy($src); $src = $rotated; }
+                            break;
+                        case 6:
+                            $rotated = @imagerotate($src, -90, 0);
+                            if ($rotated) {
+                                imagedestroy($src);
+                                $src = $rotated;
+                                $tmpW = $newW; $newW = $newH; $newH = $tmpW;
+                                $tmpO = $origW; $origW = $origH; $origH = $tmpO;
+                            }
+                            break;
+                        case 8:
+                            $rotated = @imagerotate($src, 90, 0);
+                            if ($rotated) {
+                                imagedestroy($src);
+                                $src = $rotated;
+                                $tmpW = $newW; $newW = $newH; $newH = $tmpW;
+                                $tmpO = $origW; $origW = $origH; $origH = $tmpO;
+                            }
+                            break;
+                    }
+                }
+            } catch (\Throwable $e) {}
+        }
+
+        $dst = imagecreatetruecolor($newW, $newH);
+        $white = imagecolorallocate($dst, 255, 255, 255);
+        imagefilledrectangle($dst, 0, 0, $newW, $newH, $white);
+
+        imagecopyresampled($dst, $src, 0, 0, 0, 0, $newW, $newH, imagesx($src), imagesy($src));
+        imagejpeg($dst, $thumbPath, 78);
+
+        imagedestroy($src);
+        imagedestroy($dst);
+
+        return $thumbPath;
     }
 
     /**

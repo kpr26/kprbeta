@@ -560,7 +560,15 @@ class GoogleDriveBackupService
             ->get()
             ->keyBy('tenant_id');
 
-        $tempFile = tempnam(sys_get_temp_dir(), 'gdrive_kpr_backup_');
+        $tempDir = storage_path('app/temp');
+        if (!is_dir($tempDir)) {
+            @mkdir($tempDir, 0755, true);
+        }
+
+        $pdfTempDir = $tempDir . '/batch_pdf_' . uniqid();
+        @mkdir($pdfTempDir, 0755, true);
+
+        $tempFile = $tempDir . '/gdrive_kpr_backup_' . uniqid('', true) . '.zip';
         $zip = new ZipArchive();
 
         if ($zip->open($tempFile, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
@@ -607,20 +615,23 @@ class GoogleDriveBackupService
             try {
                 $unitPdfData = $this->pdfService->generateUnitPdf($t, $year, $month, $regE, $evE, $w);
                 if (!empty($unitPdfData)) {
-                    $zip->addFromString("{$unitFolderPath}/{$pdfFileName}", $unitPdfData);
+                    $unitPdfTemp = $pdfTempDir . "/{$safeUnitFile}.pdf";
+                    file_put_contents($unitPdfTemp, $unitPdfData);
+                    $zip->addFile($unitPdfTemp, "{$unitFolderPath}/{$pdfFileName}");
+                    unset($unitPdfData);
                 }
             } catch (\Throwable $e) {}
 
             $hasPhotoListrik = 'Tidak';
             $hasPhotoAir = 'Tidak';
 
-            // 2. Lampirkan Foto Fisik Meteran Listrik
+            // 2. Lampirkan Foto Fisik Meteran Listrik (Gunakan addFile dari disk agar hemat memori)
             if ($regE && $regE->foto_meter) {
                 try {
-                    $fotoBytes = $this->getFileBytes($regE->foto_meter);
-                    if (!empty($fotoBytes)) {
-                        $ext = strtolower(pathinfo($regE->foto_meter, PATHINFO_EXTENSION)) ?: 'jpg';
-                        $zip->addFromString("{$unitFolderPath}/Foto_Listrik_Unit_{$safeUnitFile}.{$ext}", $fotoBytes);
+                    $phys = $this->resolveFilePath($regE->foto_meter);
+                    if ($phys && file_exists($phys)) {
+                        $ext = strtolower(pathinfo($phys, PATHINFO_EXTENSION)) ?: 'jpg';
+                        $zip->addFile($phys, "{$unitFolderPath}/Foto_Listrik_Unit_{$safeUnitFile}.{$ext}");
                         $hasPhotoListrik = 'Ya';
                     }
                 } catch (\Throwable $e) {}
@@ -629,10 +640,10 @@ class GoogleDriveBackupService
             // 3. Lampirkan Foto Fisik Meteran EV (jika ada fasilitas EV)
             if ($t->has_ev_charger && $evE && $evE->foto_meter) {
                 try {
-                    $fotoBytes = $this->getFileBytes($evE->foto_meter);
-                    if (!empty($fotoBytes)) {
-                        $ext = strtolower(pathinfo($evE->foto_meter, PATHINFO_EXTENSION)) ?: 'jpg';
-                        $zip->addFromString("{$unitFolderPath}/Foto_EV_Unit_{$safeUnitFile}.{$ext}", $fotoBytes);
+                    $phys = $this->resolveFilePath($evE->foto_meter);
+                    if ($phys && file_exists($phys)) {
+                        $ext = strtolower(pathinfo($phys, PATHINFO_EXTENSION)) ?: 'jpg';
+                        $zip->addFile($phys, "{$unitFolderPath}/Foto_EV_Unit_{$safeUnitFile}.{$ext}");
                     }
                 } catch (\Throwable $e) {}
             }
@@ -640,10 +651,10 @@ class GoogleDriveBackupService
             // 4. Lampirkan Foto Fisik Water Meter (Air)
             if ($w && $w->foto_meter) {
                 try {
-                    $fotoBytes = $this->getFileBytes($w->foto_meter);
-                    if (!empty($fotoBytes)) {
-                        $ext = strtolower(pathinfo($w->foto_meter, PATHINFO_EXTENSION)) ?: 'jpg';
-                        $zip->addFromString("{$unitFolderPath}/Foto_Water_Meter_Unit_{$safeUnitFile}.{$ext}", $fotoBytes);
+                    $phys = $this->resolveFilePath($w->foto_meter);
+                    if ($phys && file_exists($phys)) {
+                        $ext = strtolower(pathinfo($phys, PATHINFO_EXTENSION)) ?: 'jpg';
+                        $zip->addFile($phys, "{$unitFolderPath}/Foto_Water_Meter_Unit_{$safeUnitFile}.{$ext}");
                         $hasPhotoAir = 'Ya';
                     }
                 } catch (\Throwable $e) {}
@@ -703,6 +714,19 @@ class GoogleDriveBackupService
         $zip->addFromString("{$rootFolderName}/README_GOOGLE_DRIVE.txt", $readme);
 
         $zip->close();
+
+        // Bersihkan direktori berkas PDF sementara
+        if (is_dir($pdfTempDir)) {
+            $files = glob($pdfTempDir . '/*');
+            if ($files) {
+                foreach ($files as $f) {
+                    if (is_file($f)) {
+                        @unlink($f);
+                    }
+                }
+            }
+            @rmdir($pdfTempDir);
+        }
 
         return $tempFile;
     }
