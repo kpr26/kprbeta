@@ -54,29 +54,54 @@ Illuminate\Support\Facades\Schedule::call(function () {
     Illuminate\Support\Facades\Cache::forever('last_scheduler_run_at', now('Asia/Jakarta')->toDateTimeString());
 })->everyMinute()->name('scheduler-heartbeat');
 
-// ── Jadwal Otomatisasi Notifikasi WhatsApp (Sesuai Pengaturan Super Admin) ──
-$whatsappScheduledTime = '18:00';
-try {
-    if (Illuminate\Support\Facades\Schema::hasTable('whatsapp_notification_settings')) {
-        $setting = \App\Models\WhatsappSetting::first();
-        if ($setting && ! empty($setting->scheduled_time)) {
-            $whatsappScheduledTime = $setting->scheduled_time;
-        }
-    }
-} catch (\Throwable $e) {
-    // Fallback default
-}
-
+// ── Jadwal Otomatisasi Notifikasi WhatsApp (Sistem Catch-Up Andal & Toleransi Jitter) ──
 Illuminate\Support\Facades\Schedule::command('whatsapp:send-daily-summary')
-    ->dailyAt($whatsappScheduledTime)
-    ->timezone('Asia/Jakarta')
+    ->everyMinute()
+    ->when(function () {
+        try {
+            if (! Illuminate\Support\Facades\Schema::hasTable('whatsapp_notification_settings')) {
+                return false;
+            }
+
+            $setting = \App\Models\WhatsappSetting::getSetting();
+
+            // 1. Jika dinonaktifkan oleh Super Admin
+            if (! $setting->is_active) {
+                return false;
+            }
+
+            // 2. Jika hari ini sudah berhasil dikirim secara otomatis
+            if ($setting->isSentToday()) {
+                return false;
+            }
+
+            $now = now('Asia/Jakarta');
+            $todayStr = $now->toDateString();
+            $targetTimeStr = $setting->scheduled_time ?: '18:00';
+
+            // 3. Waktu target kirim hari ini
+            try {
+                $targetCarbon = \Carbon\Carbon::createFromFormat('Y-m-d H:i', "{$todayStr} {$targetTimeStr}", 'Asia/Jakarta');
+            } catch (\Throwable $e) {
+                $targetCarbon = \Carbon\Carbon::createFromFormat('Y-m-d H:i', "{$todayStr} 18:00", 'Asia/Jakarta');
+            }
+
+            // 4. Mekanisme Catch-Up: Jika waktu saat ini sudah mencapai atau melewati jam kirim
+            // (misal sekarang >= 13:30 WIB) dan hari ini belum pernah terkirim, maka picu pengiriman!
+            return $now->greaterThanOrEqualTo($targetCarbon);
+        } catch (\Throwable $e) {
+            Illuminate\Support\Facades\Log::error('[Scheduler Condition] Error mengecek jadwal WhatsApp: ' . $e->getMessage());
+            return false;
+        }
+    })
     ->before(function () {
         Illuminate\Support\Facades\Log::info('[Scheduler] Memulai eksekusi otomatis harian whatsapp:send-daily-summary');
     })
     ->after(function () {
         Illuminate\Support\Facades\Log::info('[Scheduler] Selesai eksekusi otomatis harian whatsapp:send-daily-summary');
     })
-    ->description("Kirim executive summary dan reminder logsheet ke WhatsApp via Fonnte setiap hari pukul {$whatsappScheduledTime} WIB");
+    ->description("Kirim executive summary harian ke WhatsApp via Fonnte dengan mekanisme Catch-Up otomatis jika cron hostinger sempat terlambat");
+
 
 
 

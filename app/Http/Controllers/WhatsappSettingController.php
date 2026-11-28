@@ -41,6 +41,13 @@ class WhatsappSettingController extends Controller
             }
         }
 
+        // Status Pengiriman Hari Ini
+        $isSentToday = $setting->isSentToday();
+        $lastSentFormatted = null;
+        if ($setting->last_sent_at) {
+            $lastSentFormatted = $setting->last_sent_at->timezone('Asia/Jakarta')->translatedFormat('l, d F Y - H:i') . ' WIB';
+        }
+
         return view('admin.whatsapp.settings', compact(
             'user',
             'setting',
@@ -51,7 +58,9 @@ class WhatsappSettingController extends Controller
             'todayDate',
             'isSchedulerTicking',
             'schedulerStatusText',
-            'lastSchedulerRun'
+            'lastSchedulerRun',
+            'isSentToday',
+            'lastSentFormatted'
         ));
     }
 
@@ -262,5 +271,23 @@ class WhatsappSettingController extends Controller
         } else {
             return back()->with('error', "Gagal mengirim WhatsApp ke target: {$lastError}");
         }
+    }
+
+    /**
+     * Reset Status Pengiriman Hari Ini agar sistem otomatis dapat memicu ulang jika diperlukan
+     */
+    public function resetToday()
+    {
+        $user = Auth::user();
+        abort_unless($user && $user->isSuperAdmin(), 403, 'Akses ditolak.');
+
+        $setting = WhatsappSetting::getSetting();
+        $setting->update([
+            'last_sent_date'   => null,
+            'last_sent_at'     => null,
+            'last_sent_status' => null,
+        ]);
+
+        return back()->with('success', 'Status pengiriman otomatis hari ini telah di-reset. Notifikasi akan dapat terkirim kembali secara otomatis saat jam jadwal tercapai.');
     }
 }

@@ -106,6 +106,12 @@ class SendDailySummaryWhatsApp extends Command
 
         \Illuminate\Support\Facades\Log::info("[SendDailySummaryWhatsApp] Selesai mengirim. Sukses: {$successCount}, Gagal: {$failCount}");
 
+        // Rekam riwayat pengiriman harian agar sistem catch-up tidak mengirim ulang
+        if (! $this->option('target') && ! $this->option('date')) {
+            $status = $allSuccess ? 'SUCCESS' : ($successCount > 0 ? 'PARTIAL_SUCCESS' : 'FAILED');
+            $setting->markAsSentToday($status);
+        }
+
         return $allSuccess ? self::SUCCESS : self::FAILURE;
     }
 }

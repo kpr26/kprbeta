@@ -231,4 +231,23 @@ class WhatsAppNotificationTest extends TestCase
         // Invalid key must be rejected with 403
         $this->get('/cron/trigger-schedule/wrong-key')->assertForbidden();
     }
+
+    public function test_sent_today_tracking_and_reset_today_flow(): void
+    {
+        $setting = WhatsappSetting::getSetting();
+        $this->assertFalse($setting->isSentToday());
+
+        $setting->markAsSentToday('SUCCESS');
+        $setting->refresh();
+        $this->assertTrue($setting->isSentToday());
+
+        // Test Reset as Super Admin
+        $superadmin = User::factory()->create(['role' => 'superadmin']);
+        $response = $this->actingAs($superadmin)->post('/admin/whatsapp/reset-today');
+        $response->assertRedirect();
+
+        $setting->refresh();
+        $this->assertFalse($setting->isSentToday());
+        $this->assertNull($setting->last_sent_date);
+    }
 }

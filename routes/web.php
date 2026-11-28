@@ -81,6 +81,7 @@ Route::middleware('auth')->group(function () {
         Route::put('/settings', [WhatsappSettingController::class, 'update'])->name('update');
         Route::get('/preview', [WhatsappSettingController::class, 'preview'])->name('preview');
         Route::post('/test-send', [WhatsappSettingController::class, 'sendTest'])->name('test-send');
+        Route::post('/reset-today', [WhatsappSettingController::class, 'resetToday'])->name('reset-today');
     });
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 

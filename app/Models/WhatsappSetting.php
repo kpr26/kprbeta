@@ -19,6 +19,9 @@ class WhatsappSetting extends Model
         'target_groups',
         'target_phone_numbers',
         'scheduled_time',
+        'last_sent_date',
+        'last_sent_at',
+        'last_sent_status',
         'is_active',
         'send_to_group',
         'send_to_numbers',
@@ -35,7 +38,35 @@ class WhatsappSetting extends Model
         'is_active'            => 'boolean',
         'send_to_group'        => 'boolean',
         'send_to_numbers'      => 'boolean',
+        'last_sent_date'       => 'date:Y-m-d',
+        'last_sent_at'         => 'datetime',
     ];
+
+    /**
+     * Memeriksa apakah notifikasi harian sudah terkirim hari ini
+     */
+    public function isSentToday(): bool
+    {
+        if (empty($this->last_sent_date)) {
+            return false;
+        }
+
+        $today = now('Asia/Jakarta')->toDateString();
+        $dateStr = is_string($this->last_sent_date) ? substr($this->last_sent_date, 0, 10) : $this->last_sent_date->format('Y-m-d');
+        return $dateStr === $today && in_array($this->last_sent_status, ['SUCCESS', 'PARTIAL_SUCCESS', 'SENT'], true);
+    }
+
+    /**
+     * Menandai bahwa notifikasi harian sudah terkirim hari ini
+     */
+    public function markAsSentToday(string $status = 'SUCCESS'): void
+    {
+        $this->update([
+            'last_sent_date'   => now('Asia/Jakarta')->toDateString(),
+            'last_sent_at'     => now('Asia/Jakarta'),
+            'last_sent_status' => $status,
+        ]);
+    }
 
     /**
      * Ambil setting saat ini (Singleton Pattern) atau buat default jika belum ada

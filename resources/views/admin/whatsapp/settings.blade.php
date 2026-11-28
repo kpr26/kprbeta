@@ -92,6 +92,29 @@
                         </span>
                     @endif
                 </div>
+
+                <div style="background: var(--bg-card-subtle); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 16px; text-align: right;">
+                    <span style="display: block; font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase;">Pengiriman Hari Ini</span>
+                    @if($isSentToday)
+                        <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px;">
+                            <span style="color: #22c55e; font-weight: 700; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 5px;">
+                                <span style="width:8px; height:8px; border-radius:50%; background:#22c55e;"></span>
+                                Terkirim ({{ $setting->last_sent_at?->timezone('Asia/Jakarta')->format('H:i') }} WIB)
+                            </span>
+                            <form method="POST" action="{{ route('admin.whatsapp.reset-today') }}" style="display: inline;" onsubmit="return confirm('Reset status hari ini agar pengiriman otomatis dapat terpicu kembali?')">
+                                @csrf
+                                <button type="submit" title="Reset status agar scheduler bisa mengirim lagi hari ini" style="background: transparent; border: 1px solid rgba(255,255,255,0.15); border-radius: 4px; cursor: pointer; color: var(--text-muted); font-size: 0.7rem; padding: 2px 6px;">
+                                    ↺ Reset
+                                </button>
+                            </form>
+                        </div>
+                    @else
+                        <span style="color: #38bdf8; font-weight: 700; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 5px;">
+                            <span style="width:8px; height:8px; border-radius:50%; background:#38bdf8;"></span>
+                            Menunggu Jadwal ({{ $setting->scheduled_time }} WIB)
+                        </span>
+                    @endif
+                </div>
             </div>
         </div>
 
