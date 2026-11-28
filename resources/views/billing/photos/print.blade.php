@@ -414,15 +414,15 @@
                     <table class="meter-table">
                         <tr>
                             <td class="td-label">Stand Awal</td>
-                            <td class="td-val">{{ $regE && $regE->stand_awal !== null ? number_format($regE->stand_awal, 2, ',', '.') : '—' }}</td>
+                            <td class="td-val">{{ $regE && $regE->stand_awal !== null ? \App\Helpers\BillingHelper::formatMeter($regE->stand_awal) : '—' }}</td>
                         </tr>
                         <tr>
                             <td class="td-label">Stand Akhir</td>
-                            <td class="td-val" style="color:#2563eb;">{{ $regE && $regE->stand_akhir !== null ? number_format($regE->stand_akhir, 2, ',', '.') : '—' }}</td>
+                            <td class="td-val" style="color:#2563eb;">{{ $regE && $regE->stand_akhir !== null ? \App\Helpers\BillingHelper::formatMeter($regE->stand_akhir) : '—' }}</td>
                         </tr>
                         <tr>
                             <td class="td-label">Pemakaian</td>
-                            <td class="td-val">{{ $regE && $regE->pemakaian !== null ? number_format($regE->pemakaian, 2, ',', '.') . ' kWh' : '—' }}</td>
+                            <td class="td-val">{{ $regE && $regE->pemakaian !== null ? \App\Helpers\BillingHelper::formatMeter($regE->pemakaian) . ' kWh' : '—' }}</td>
                         </tr>
                         <tr>
                             <td class="td-label">Petugas / Tgl</td>
@@ -459,15 +459,15 @@
                         <table class="meter-table">
                             <tr>
                                 <td class="td-label">Stand Awal</td>
-                                <td class="td-val">{{ $evE && $evE->stand_awal !== null ? number_format($evE->stand_awal, 2, ',', '.') : '—' }}</td>
+                                <td class="td-val">{{ $evE && $evE->stand_awal !== null ? \App\Helpers\BillingHelper::formatMeter($evE->stand_awal) : '—' }}</td>
                             </tr>
                             <tr>
                                 <td class="td-label">Stand Akhir</td>
-                                <td class="td-val" style="color:#16a34a;">{{ $evE && $evE->stand_akhir !== null ? number_format($evE->stand_akhir, 2, ',', '.') : '—' }}</td>
+                                <td class="td-val" style="color:#16a34a;">{{ $evE && $evE->stand_akhir !== null ? \App\Helpers\BillingHelper::formatMeter($evE->stand_akhir) : '—' }}</td>
                             </tr>
                             <tr>
                                 <td class="td-label">Pemakaian</td>
-                                <td class="td-val">{{ $evE && $evE->pemakaian !== null ? number_format($evE->pemakaian, 2, ',', '.') . ' kWh' : '—' }}</td>
+                                <td class="td-val">{{ $evE && $evE->pemakaian !== null ? \App\Helpers\BillingHelper::formatMeter($evE->pemakaian) . ' kWh' : '—' }}</td>
                             </tr>
                             <tr>
                                 <td class="td-label">Petugas / Tgl</td>
@@ -504,15 +504,15 @@
                     <table class="meter-table">
                         <tr>
                             <td class="td-label">Stand Awal</td>
-                            <td class="td-val">{{ $w && $w->stand_awal !== null ? number_format($w->stand_awal, 3, ',', '.') : '—' }}</td>
+                            <td class="td-val">{{ $w && $w->stand_awal !== null ? \App\Helpers\BillingHelper::formatMeter($w->stand_awal) : '—' }}</td>
                         </tr>
                         <tr>
                             <td class="td-label">Stand Akhir</td>
-                            <td class="td-val" style="color:#0891b2;">{{ $w && $w->stand_akhir !== null ? number_format($w->stand_akhir, 3, ',', '.') : '—' }}</td>
+                            <td class="td-val" style="color:#0891b2;">{{ $w && $w->stand_akhir !== null ? \App\Helpers\BillingHelper::formatMeter($w->stand_akhir) : '—' }}</td>
                         </tr>
                         <tr>
                             <td class="td-label">Pemakaian</td>
-                            <td class="td-val">{{ $w && $w->pemakaian !== null ? number_format($w->pemakaian, 3, ',', '.') . ' m³' : '—' }}</td>
+                            <td class="td-val">{{ $w && $w->pemakaian !== null ? \App\Helpers\BillingHelper::formatMeter($w->pemakaian) . ' m³' : '—' }}</td>
                         </tr>
                         <tr>
                             <td class="td-label">Petugas / Tgl</td>

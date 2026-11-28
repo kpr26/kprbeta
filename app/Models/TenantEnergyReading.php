@@ -34,11 +34,11 @@ class TenantEnergyReading extends Model
 
     protected $casts = [
         'tanggal_catat'   => 'date',
-        'daya'            => 'decimal:2',
-        'stand_awal'      => 'decimal:2',
-        'stand_akhir'     => 'decimal:2',
-        'pemakaian'       => 'decimal:2',
-        'tarif_per_kwh'   => 'decimal:2',
+        'daya'            => 'float',
+        'stand_awal'      => 'float',
+        'stand_akhir'     => 'float',
+        'pemakaian'       => 'float',
+        'tarif_per_kwh'   => 'float',
         'is_special_case' => 'boolean',
         'verified_at'     => 'datetime',
     ];
@@ -54,7 +54,7 @@ class TenantEnergyReading extends Model
                 if ($akhir >= $awal) {
                     $tenant = $reading->tenant ?: Tenant::find($reading->tenant_id);
                     $faktor = (float) ($tenant?->faktor_kali_listrik ?: 1.0);
-                    $reading->pemakaian = round(($akhir - $awal) * $faktor, 2);
+                    $reading->pemakaian = round(($akhir - $awal) * $faktor, 4);
                 }
             }
         });

@@ -1,7 +1,7 @@
 @extends('layouts.panel')
 
 @php
-    $n = fn ($v) => $v !== null ? number_format($v, 3, ',', '.') : '—';
+    $n = fn ($v) => \App\Helpers\BillingHelper::formatMeter($v);
     $namaBulan = [
         1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
         5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
@@ -76,7 +76,7 @@
         <!-- Card Input Stand & Kalkulasi Otomatis -->
         <div style="background:var(--bg-card); border:1px solid rgba(56,189,248,0.4); border-radius:var(--radius-md); padding:20px; margin-bottom:20px;">
             <h3 style="font-size:0.95rem; font-weight:700; color:#38bdf8; text-transform:uppercase; margin:0 0 16px; display:flex; align-items:center; gap:8px;">
-                <span>💧 Angka Stand Water Meter (m³ - Presisi 3 Desimal)</span>
+                <span>💧 Angka Stand Water Meter (m³)</span>
             </h3>
 
             <div class="form-row" style="display:grid; grid-template-columns:1fr 1.3fr; gap:16px; margin-bottom:14px;">
@@ -85,11 +85,11 @@
                         Stand Awal (Bulan Lalu):
                     </label>
                     @if(auth()->user()->isSuperAdmin())
-                        <input type="number" step="0.001" inputmode="decimal" name="stand_awal" id="standAwal" class="form-control" style="font-size:1.15rem; font-weight:800; font-family:monospace; border-color:#cbd5e1; padding:8px 12px;" value="{{ old('stand_awal', $existingReading ? (float)$existingReading->stand_awal : (float)$prevStand) }}" required oninput="calcLiveUsageWater()">
+                        <input type="number" step="any" inputmode="decimal" name="stand_awal" id="standAwal" class="form-control" style="font-size:1.15rem; font-weight:800; font-family:monospace; border-color:#cbd5e1; padding:8px 12px;" value="{{ old('stand_awal', $existingReading ? \App\Helpers\BillingHelper::formatRaw($existingReading->stand_awal) : ($prevStand !== null ? \App\Helpers\BillingHelper::formatRaw($prevStand) : '')) }}" required oninput="calcLiveUsageWater()">
                         <small style="color:var(--text-muted); font-size:0.72rem;">*Super Admin dapat menyesuaikan angka stand awal jika diperlukan</small>
                     @else
-                        <input type="text" readonly class="form-control" style="background:var(--bg-main); font-weight:700; font-family:monospace; font-size:1.1rem; color:var(--text-secondary); cursor:not-allowed;" value="{{ number_format($existingReading ? $existingReading->stand_awal : $prevStand, 3, ',', '.') }}">
-                        <input type="hidden" name="stand_awal" id="standAwal" value="{{ $existingReading ? $existingReading->stand_awal : $prevStand }}">
+                        <input type="text" readonly class="form-control" style="background:var(--bg-main); font-weight:700; font-family:monospace; font-size:1.1rem; color:var(--text-secondary); cursor:not-allowed;" value="{{ \App\Helpers\BillingHelper::formatMeter($existingReading ? $existingReading->stand_awal : $prevStand) }}">
+                        <input type="hidden" name="stand_awal" id="standAwal" value="{{ $existingReading ? \App\Helpers\BillingHelper::formatRaw($existingReading->stand_awal) : \App\Helpers\BillingHelper::formatRaw($prevStand) }}">
                         <small style="color:var(--text-muted); font-size:0.72rem;">*Diambil otomatis dari akhir bulan lalu</small>
                     @endif
                 </div>
@@ -97,7 +97,7 @@
                     <label style="font-size:0.8rem; font-weight:700; color:#38bdf8; display:block; margin-bottom:6px;">
                         Stand Akhir Bulan Ini (m³): *
                     </label>
-                    <input type="number" step="0.001" inputmode="decimal" name="stand_akhir" id="standAkhir" class="form-control" style="font-size:1.3rem; font-weight:800; font-family:monospace; border-color:#38bdf8; padding:10px 14px;" placeholder="Contoh: 375.535" value="{{ old('stand_akhir', $existingReading?->stand_akhir) }}" required oninput="calcLiveUsageWater()">
+                    <input type="number" step="any" inputmode="decimal" name="stand_akhir" id="standAkhir" class="form-control" style="font-size:1.3rem; font-weight:800; font-family:monospace; border-color:#38bdf8; padding:10px 14px;" placeholder="Contoh: 375.535 atau 120" value="{{ old('stand_akhir', $existingReading && $existingReading->stand_akhir !== null ? \App\Helpers\BillingHelper::formatRaw($existingReading->stand_akhir) : '') }}" required oninput="calcLiveUsageWater()">
                     @error('stand_akhir')<span style="color:var(--danger); font-size:0.75rem;">{{ $message }}</span>@enderror
                 </div>
             </div>
@@ -117,7 +117,7 @@
                         <label style="font-size:0.78rem; font-weight:600; color:var(--text-secondary); display:block; margin-bottom:4px;">
                             Pemakaian Manual (m³):
                         </label>
-                        <input type="number" step="0.001" name="pemakaian" id="manualPemakaian" class="form-control" style="font-family:monospace; font-weight:700;" placeholder="Otomatis mengikuti kalkulasi stand" value="{{ old('pemakaian', ($existingReading && $existingReading->is_special_case) ? $existingReading->pemakaian : '') }}" {{ old('is_special_case', $existingReading?->is_special_case) ? '' : 'disabled' }}>
+                        <input type="number" step="any" name="pemakaian" id="manualPemakaian" class="form-control" style="font-family:monospace; font-weight:700;" placeholder="Otomatis mengikuti kalkulasi stand" value="{{ old('pemakaian', ($existingReading && $existingReading->is_special_case && $existingReading->pemakaian !== null) ? \App\Helpers\BillingHelper::formatRaw($existingReading->pemakaian) : '') }}" {{ old('is_special_case', $existingReading?->is_special_case) ? '' : 'disabled' }}>
                     </div>
                     <div>
                         <label style="font-size:0.78rem; font-weight:600; color:var(--text-secondary); display:block; margin-bottom:4px;">
@@ -218,7 +218,7 @@ function calcLiveUsageWater() {
 
     const awal = awalInput ? (parseFloat(awalInput.value) || 0) : standAwalWaterVal;
     const akhir = parseFloat(inputVal) || 0;
-    const usage = Math.max(0, (akhir - awal) * faktorWater);
+    const usage = Math.round(Math.max(0, (akhir - awal) * faktorWater) * 10000) / 10000;
 
     box.style.display = 'block';
 
@@ -274,7 +274,7 @@ function calcLiveUsageWater() {
         box.innerHTML = `
             <div style="display:flex; justify-content:space-between; align-items:center;">
                 <span>Kalkulasi Pemakaian Air:</span>
-                <strong style="font-size:1.15rem; font-family:monospace;">+${usage.toLocaleString('id-ID', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} m³</strong>
+                <strong style="font-size:1.15rem; font-family:monospace;">+${usage.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 4 })} m³</strong>
             </div>
         `;
         btnSubmit.disabled = false;

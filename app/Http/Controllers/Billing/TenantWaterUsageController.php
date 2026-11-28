@@ -132,7 +132,7 @@ class TenantWaterUsageController extends Controller
         $tenants = Tenant::where('is_active', true)->orderByRaw('CAST(lantai AS UNSIGNED), lantai, nomor_unit')->get();
         $selectedTenant = $tenantId ? Tenant::find($tenantId) : $tenants->first();
 
-        $prevStand = $selectedTenant ? $selectedTenant->getPreviousWaterStand($year, $month) : 0.000;
+        $prevStand = $selectedTenant ? (float)$selectedTenant->getPreviousWaterStand($year, $month) : 0;
         $existingReading = $selectedTenant ? $selectedTenant->getWaterReadingFor($year, $month) : null;
 
         // Proteksi: Teknisi tidak diizinkan mengubah data water meter yang sudah tercatat
@@ -214,7 +214,7 @@ class TenantWaterUsageController extends Controller
             'tanggal_catat'   => $validated['tanggal_catat'],
             'stand_awal'      => $standAwal,
             'stand_akhir'     => $standAkhir,
-            'pemakaian'       => round($pemakaian, 3),
+            'pemakaian'       => round($pemakaian, 4),
             'catatan'         => $validated['catatan'] ?? $keteranganText,
             'keterangan'      => $keteranganText,
             'is_special_case' => $isSpecial,
@@ -394,7 +394,7 @@ class TenantWaterUsageController extends Controller
                 }
 
                 $faktorAir = (float) ($tenant->faktor_kali_air ?: 1.0);
-                $finalPemakaian = ($akhir >= $awal) ? round(($akhir - $awal) * $faktorAir, 3) : ($pemakaian < 0 ? 0.000 : $pemakaian);
+                $finalPemakaian = ($akhir >= $awal) ? round(($akhir - $awal) * $faktorAir, 4) : ($pemakaian < 0 ? 0 : $pemakaian);
 
                 // Simpan atau perbarui pembacaan air
                 TenantWaterReading::updateOrCreate(
@@ -632,9 +632,9 @@ class TenantWaterUsageController extends Controller
                 'no'          => $no++,
                 'floor'       => $t->lantai,
                 'unit'        => $t->nomor_unit,
-                'awal'        => number_format($awal, 3, '.', ''),
-                'akhir'       => number_format($akhir, 3, '.', ''),
-                'pemakaian'   => number_format($pemakaian, 3, '.', ''),
+                'awal'        => \App\Helpers\BillingHelper::formatRaw($awal),
+                'akhir'       => \App\Helpers\BillingHelper::formatRaw($akhir),
+                'pemakaian'   => \App\Helpers\BillingHelper::formatRaw($pemakaian),
                 'keterangan'  => $keterangan,
                 'is_special'  => $isSpecial,
                 'reading'     => $reading,
@@ -658,9 +658,9 @@ class TenantWaterUsageController extends Controller
             'namaBulan'      => $namaBulan,
             'year'           => $year,
             'month'          => $month,
-            'totalAwal'      => number_format($totalAwal, 3, '.', ''),
-            'totalAkhir'     => number_format($totalAkhir, 3, '.', ''),
-            'totalPemakaian' => number_format($totalPemakaian, 3, '.', ''),
+            'totalAwal'      => \App\Helpers\BillingHelper::formatRaw($totalAwal),
+            'totalAkhir'     => \App\Helpers\BillingHelper::formatRaw($totalAkhir),
+            'totalPemakaian' => \App\Helpers\BillingHelper::formatRaw($totalPemakaian),
             'countTerkendala'=> $countTerkendala,
         ];
     }

@@ -31,9 +31,9 @@ class TenantWaterReading extends Model
 
     protected $casts = [
         'tanggal_catat'   => 'date',
-        'stand_awal'      => 'decimal:3',
-        'stand_akhir'     => 'decimal:3',
-        'pemakaian'       => 'decimal:3',
+        'stand_awal'      => 'float',
+        'stand_akhir'     => 'float',
+        'pemakaian'       => 'float',
         'is_special_case' => 'boolean',
         'verified_at'     => 'datetime',
     ];
@@ -49,7 +49,7 @@ class TenantWaterReading extends Model
                 if ($akhir >= $awal) {
                     $tenant = $reading->tenant ?: Tenant::find($reading->tenant_id);
                     $faktor = (float) ($tenant?->faktor_kali_air ?: 1.0);
-                    $reading->pemakaian = round(($akhir - $awal) * $faktor, 3);
+                    $reading->pemakaian = round(($akhir - $awal) * $faktor, 4);
                 }
             }
         });

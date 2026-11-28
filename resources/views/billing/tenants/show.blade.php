@@ -1,7 +1,7 @@
 @extends('layouts.panel')
 
 @php
-    $n = fn ($v) => $v !== null ? number_format($v, 2, ',', '.') : '—';
+    $n = fn ($v) => \App\Helpers\BillingHelper::formatMeter($v);
     $totalCount = $totalTenants ?? (isset($orderedTenants) ? count($orderedTenants) : 1);
     $currentNum = $currentNumber ?? 1;
 @endphp

@@ -1,7 +1,7 @@
 @extends('layouts.panel')
 
 @php
-    $n = fn ($v) => $v !== null ? number_format($v, 2, ',', '.') : '—';
+    $n = fn ($v) => \App\Helpers\BillingHelper::formatMeter($v);
     $progressPct = $totalActive > 0 ? round(($doneCount / $totalActive) * 100) : 0;
 @endphp
 
@@ -321,7 +321,7 @@
                         </div>
                         <div>
                             <label style="font-size:0.78rem; font-weight:700; color:#facc15; display:block; margin-bottom:4px;">Stand Sekarang (kWh): *</label>
-                            <input type="number" step="0.01" inputmode="decimal" name="stand_akhir_listrik" id="modalStandAkhirListrik" class="form-control" placeholder="Contoh: 12540.50" style="font-size:1.1rem; font-weight:700; font-family:monospace; border-color:rgba(234,179,8,0.5);" oninput="calcUsage('listrik')">
+                            <input type="number" step="any" inputmode="decimal" name="stand_akhir_listrik" id="modalStandAkhirListrik" class="form-control" placeholder="Contoh: 12540.5 atau 4512.8" style="font-size:1.1rem; font-weight:700; font-family:monospace; border-color:rgba(234,179,8,0.5);" oninput="calcUsage('listrik')">
                         </div>
                     </div>
 
@@ -370,7 +370,7 @@
                         </div>
                         <div>
                             <label style="font-size:0.78rem; font-weight:700; color:#38bdf8; display:block; margin-bottom:4px;">Stand Sekarang (kWh):</label>
-                            <input type="number" step="0.01" inputmode="decimal" name="stand_akhir_ev" id="modalStandAkhirEv" class="form-control" placeholder="Contoh: 2851.10" style="font-size:1.1rem; font-weight:700; font-family:monospace; border-color:rgba(56,189,248,0.5);" oninput="calcUsage('ev')">
+                            <input type="number" step="any" inputmode="decimal" name="stand_akhir_ev" id="modalStandAkhirEv" class="form-control" placeholder="Contoh: 2851.10" style="font-size:1.1rem; font-weight:700; font-family:monospace; border-color:rgba(56,189,248,0.5);" oninput="calcUsage('ev')">
                         </div>
                     </div>
 
@@ -419,7 +419,7 @@
                         </div>
                         <div>
                             <label style="font-size:0.78rem; font-weight:700; color:#38bdf8; display:block; margin-bottom:4px;">Stand Sekarang (m³): *</label>
-                            <input type="number" step="0.01" inputmode="decimal" name="stand_akhir_air" id="modalStandAkhirAir" class="form-control" placeholder="Contoh: 345.20" style="font-size:1.1rem; font-weight:700; font-family:monospace; border-color:rgba(56,189,248,0.5);" oninput="calcUsage('air')">
+                            <input type="number" step="any" inputmode="decimal" name="stand_akhir_air" id="modalStandAkhirAir" class="form-control" placeholder="Contoh: 345.2 atau 375.535" style="font-size:1.1rem; font-weight:700; font-family:monospace; border-color:rgba(56,189,248,0.5);" oninput="calcUsage('air')">
                         </div>
                     </div>
 
@@ -499,9 +499,9 @@ function openQuickInputModal(tenantId) {
     const prevE = parseFloat(card.dataset.prevEnergy) || 0;
     const prevW = parseFloat(card.dataset.prevWater) || 0;
     document.getElementById('modalStandAwalListrik').value = prevE;
-    document.getElementById('modalStandAwalListrikText').value = prevE.toLocaleString('id-ID', { minimumFractionDigits: 2 });
+    document.getElementById('modalStandAwalListrikText').value = prevE.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 4 });
     document.getElementById('modalStandAwalAir').value = prevW;
-    document.getElementById('modalStandAwalAirText').value = prevW.toLocaleString('id-ID', { minimumFractionDigits: 2 });
+    document.getElementById('modalStandAwalAirText').value = prevW.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 4 });
 
     // Stand Akhir Listrik & Air (Jika sudah dicatat sebelumnya)
     document.getElementById('modalStandAkhirListrik').value = card.dataset.currEnergy || '';
@@ -518,7 +518,7 @@ function openQuickInputModal(tenantId) {
 
         const prevEv = parseFloat(card.dataset.prevEnergyEv) || 0;
         document.getElementById('modalStandAwalEv').value = prevEv;
-        document.getElementById('modalStandAwalEvText').value = prevEv.toLocaleString('id-ID', { minimumFractionDigits: 2 });
+        document.getElementById('modalStandAwalEvText').value = prevEv.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 4 });
         document.getElementById('modalStandAkhirEv').value = card.dataset.currEnergyEv || '';
 
         document.getElementById('fotoEvInput').value = '';
@@ -632,7 +632,7 @@ function calcUsage(type) {
         }
 
         const akhir = parseFloat(akhirVal) || 0;
-        const usage = (akhir - awal) * factor;
+        const usage = Math.round((akhir - awal) * factor * 10000) / 10000;
 
         box.style.display = 'flex';
         if (akhir < awal) {
@@ -646,7 +646,7 @@ function calcUsage(type) {
             box.style.background = 'rgba(34,197,94,0.12)';
             box.style.border = '1px solid rgba(34,197,94,0.3)';
             box.style.color = '#22c55e';
-            box.innerHTML = `<span>Estimasi Pemakaian:</span><strong>+${usage.toLocaleString('id-ID', { minimumFractionDigits: 2 })} kWh</strong>`;
+            box.innerHTML = `<span>Estimasi Pemakaian:</span><strong>+${usage.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 4 })} kWh</strong>`;
         }
     } else if (type === 'ev') {
         const awal = parseFloat(document.getElementById('modalStandAwalEv').value) || 0;
@@ -660,7 +660,7 @@ function calcUsage(type) {
         }
 
         const akhir = parseFloat(akhirVal) || 0;
-        const usage = akhir - awal;
+        const usage = Math.round((akhir - awal) * 10000) / 10000;
 
         box.style.display = 'flex';
         if (akhir < awal) {
@@ -674,7 +674,7 @@ function calcUsage(type) {
             box.style.background = 'rgba(56,189,248,0.12)';
             box.style.border = '1px solid rgba(56,189,248,0.3)';
             box.style.color = '#38bdf8';
-            box.innerHTML = `<span>Estimasi Pemakaian EV:</span><strong>+${usage.toLocaleString('id-ID', { minimumFractionDigits: 2 })} kWh</strong>`;
+            box.innerHTML = `<span>Estimasi Pemakaian EV:</span><strong>+${usage.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 4 })} kWh</strong>`;
         }
     } else if (type === 'air') {
         const card = document.getElementById('tenant-card-' + currentEditingTenantId);
@@ -690,7 +690,7 @@ function calcUsage(type) {
         }
 
         const akhir = parseFloat(akhirVal) || 0;
-        const usage = (akhir - awal) * factor;
+        const usage = Math.round((akhir - awal) * factor * 10000) / 10000;
 
         box.style.display = 'flex';
         if (akhir < awal) {
@@ -704,7 +704,7 @@ function calcUsage(type) {
             box.style.background = 'rgba(56,189,248,0.12)';
             box.style.border = '1px solid rgba(56,189,248,0.3)';
             box.style.color = '#38bdf8';
-            box.innerHTML = `<span>Estimasi Pemakaian:</span><strong>+${usage.toLocaleString('id-ID', { minimumFractionDigits: 3 })} m³</strong>`;
+            box.innerHTML = `<span>Estimasi Pemakaian:</span><strong>+${usage.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 4 })} m³</strong>`;
         }
     }
 

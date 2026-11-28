@@ -172,10 +172,10 @@
                                     <img src="{{ $e->foto_url }}" alt="Foto Listrik" style="width:100%; height:90px; object-fit:cover; border-radius:4px; border:1px solid var(--border-color);">
                                 </a>
                                 <div style="font-size:0.7rem; font-family:monospace; margin-top:4px; font-weight:700; color:var(--text-primary);">
-                                    {{ number_format($e->stand_akhir, 2, ',', '.') }} kWh
+                                    {{ \App\Helpers\BillingHelper::formatMeter($e->stand_akhir) }} kWh
                                 </div>
                                 <div style="font-size:0.65rem; color:var(--text-muted);">
-                                    Pakai: <strong style="color:#facc15;">{{ number_format($e->pemakaian, 2, ',', '.') }}</strong>
+                                    Pakai: <strong style="color:#facc15;">{{ \App\Helpers\BillingHelper::formatMeter($e->pemakaian) }}</strong>
                                 </div>
                                 @if($e->is_special_case)
                                     <span style="font-size:0.62rem; background:rgba(239,68,68,0.2); color:#f87171; border-radius:3px; padding:1px 4px; display:inline-block; margin-top:2px;" title="{{ $e->keterangan }}">⚠️ Kendala</span>
@@ -186,10 +186,10 @@
                                 </div>
                                 @if($e)
                                     <div style="font-size:0.7rem; font-family:monospace; margin-top:4px; color:var(--text-secondary);">
-                                        {{ number_format($e->stand_akhir, 2, ',', '.') }} kWh
+                                        {{ \App\Helpers\BillingHelper::formatMeter($e->stand_akhir) }} kWh
                                     </div>
                                     <div style="font-size:0.65rem; color:var(--text-muted);">
-                                        Pakai: <strong>{{ number_format($e->pemakaian, 2, ',', '.') }}</strong>
+                                        Pakai: <strong>{{ \App\Helpers\BillingHelper::formatMeter($e->pemakaian) }}</strong>
                                     </div>
                                 @else
                                     <div style="font-size:0.7rem; color:var(--text-muted); margin-top:4px;">Belum Dicatat</div>
@@ -206,10 +206,10 @@
                                         <img src="{{ $ev->foto_url }}" alt="Foto EV" style="width:100%; height:90px; object-fit:cover; border-radius:4px; border:1px solid var(--border-color);">
                                     </a>
                                     <div style="font-size:0.7rem; font-family:monospace; margin-top:4px; font-weight:700; color:var(--text-primary);">
-                                        {{ number_format($ev->stand_akhir, 2, ',', '.') }} kWh
+                                        {{ \App\Helpers\BillingHelper::formatMeter($ev->stand_akhir) }} kWh
                                     </div>
                                     <div style="font-size:0.65rem; color:var(--text-muted);">
-                                        Pakai: <strong style="color:#38bdf8;">{{ number_format($ev->pemakaian, 2, ',', '.') }}</strong>
+                                        Pakai: <strong style="color:#38bdf8;">{{ \App\Helpers\BillingHelper::formatMeter($ev->pemakaian) }}</strong>
                                     </div>
                                     @if($ev->is_special_case)
                                         <span style="font-size:0.62rem; background:rgba(239,68,68,0.2); color:#f87171; border-radius:3px; padding:1px 4px; display:inline-block; margin-top:2px;" title="{{ $ev->keterangan }}">⚠️ Kendala</span>
@@ -220,10 +220,10 @@
                                     </div>
                                     @if($ev)
                                         <div style="font-size:0.7rem; font-family:monospace; margin-top:4px; color:var(--text-secondary);">
-                                            {{ number_format($ev->stand_akhir, 2, ',', '.') }} kWh
+                                            {{ \App\Helpers\BillingHelper::formatMeter($ev->stand_akhir) }} kWh
                                         </div>
                                         <div style="font-size:0.65rem; color:var(--text-muted);">
-                                            Pakai: <strong>{{ number_format($ev->pemakaian, 2, ',', '.') }}</strong>
+                                            Pakai: <strong>{{ \App\Helpers\BillingHelper::formatMeter($ev->pemakaian) }}</strong>
                                         </div>
                                     @else
                                         <div style="font-size:0.7rem; color:var(--text-muted); margin-top:4px;">Belum Dicatat</div>
@@ -240,10 +240,10 @@
                                     <img src="{{ $w->foto_url }}" alt="Foto Air" style="width:100%; height:90px; object-fit:cover; border-radius:4px; border:1px solid var(--border-color);">
                                 </a>
                                 <div style="font-size:0.7rem; font-family:monospace; margin-top:4px; font-weight:700; color:var(--text-primary);">
-                                    {{ number_format($w->stand_akhir, 3, ',', '.') }} m³
+                                    {{ \App\Helpers\BillingHelper::formatMeter($w->stand_akhir) }} m³
                                 </div>
                                 <div style="font-size:0.65rem; color:var(--text-muted);">
-                                    Pakai: <strong style="color:#06b6d4;">{{ number_format($w->pemakaian, 3, ',', '.') }}</strong>
+                                    Pakai: <strong style="color:#06b6d4;">{{ \App\Helpers\BillingHelper::formatMeter($w->pemakaian) }}</strong>
                                 </div>
                                 @if($w->is_special_case)
                                     <span style="font-size:0.62rem; background:rgba(239,68,68,0.2); color:#f87171; border-radius:3px; padding:1px 4px; display:inline-block; margin-top:2px;" title="{{ $w->keterangan }}">⚠️ Kendala</span>
@@ -254,10 +254,10 @@
                                 </div>
                                 @if($w)
                                     <div style="font-size:0.7rem; font-family:monospace; margin-top:4px; color:var(--text-secondary);">
-                                        {{ number_format($w->stand_akhir, 3, ',', '.') }} m³
+                                        {{ \App\Helpers\BillingHelper::formatMeter($w->stand_akhir) }} m³
                                     </div>
                                     <div style="font-size:0.65rem; color:var(--text-muted);">
-                                        Pakai: <strong>{{ number_format($w->pemakaian, 3, ',', '.') }}</strong>
+                                        Pakai: <strong>{{ \App\Helpers\BillingHelper::formatMeter($w->pemakaian) }}</strong>
                                     </div>
                                 @else
                                     <div style="font-size:0.7rem; color:var(--text-muted); margin-top:4px;">Belum Dicatat</div>

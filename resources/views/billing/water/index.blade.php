@@ -1,7 +1,7 @@
 @extends('layouts.panel')
 
 @php
-    $n = fn ($v) => $v !== null ? number_format($v, 3, ',', '.') : '—';
+    $n = fn ($v) => \App\Helpers\BillingHelper::formatMeter($v);
     $namaBulan = [
         1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
         5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',

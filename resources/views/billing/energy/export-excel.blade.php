@@ -79,9 +79,9 @@
             <td class="txt font-bold">{{ $r->floor }}</td>
             <td class="txt font-bold">{{ $r->unit }}</td>
             <td class="num">{{ number_format($r->daya, 2, '.', '') }}</td>
-            <td class="num">{{ number_format($r->awal, 2, '.', '') }}</td>
-            <td class="num">{{ number_format($r->akhir, 2, '.', '') }}</td>
-            <td class="num font-bold">{{ number_format($r->pemakaian, 2, '.', '') }}</td>
+            <td class="num">{{ \App\Helpers\BillingHelper::formatRaw($r->awal) }}</td>
+            <td class="num">{{ \App\Helpers\BillingHelper::formatRaw($r->akhir) }}</td>
+            <td class="num font-bold">{{ \App\Helpers\BillingHelper::formatRaw($r->pemakaian) }}</td>
             <td class="num">{{ number_format($r->min_hour, 2, '.', '') }}</td>
             <td class="num">{{ number_format($r->min_charge, 2, '.', '') }}</td>
             <td class="num">{{ number_format($r->actual_charge, 2, '.', '') }}</td>

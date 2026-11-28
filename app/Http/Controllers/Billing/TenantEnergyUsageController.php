@@ -154,7 +154,7 @@ class TenantEnergyUsageController extends Controller
         $tenants = Tenant::where('is_active', true)->orderByRaw('CAST(lantai AS UNSIGNED), lantai, nomor_unit')->get();
         $selectedTenant = $tenantId ? Tenant::find($tenantId) : $tenants->first();
 
-        $prevStand = $selectedTenant ? $selectedTenant->getPreviousEnergyStand($year, $month, $meterType) : 0.00;
+        $prevStand = $selectedTenant ? (float)$selectedTenant->getPreviousEnergyStand($year, $month, $meterType) : 0;
         $existingReading = $selectedTenant ? $selectedTenant->getEnergyReadingFor($year, $month, $meterType) : null;
 
         // Proteksi: Teknisi tidak diizinkan mengubah data yang sudah tercatat
@@ -238,7 +238,7 @@ class TenantEnergyUsageController extends Controller
             'daya'            => $daya,
             'stand_awal'      => $standAwal,
             'stand_akhir'     => $standAkhir,
-            'pemakaian'       => round($pemakaian, 2),
+            'pemakaian'       => round($pemakaian, 4),
             'tarif_per_kwh'   => 1699.53,
             'catatan'         => $validated['catatan'] ?? $keteranganText,
             'keterangan'      => $keteranganText,
@@ -447,7 +447,7 @@ class TenantEnergyUsageController extends Controller
                 $meterType = $isEv ? 'ev' : 'regular';
                 $isSpecial = !empty($ket) || ($akhir < $awal) || ($pemakaian <= 0 && ($akhir < $awal));
                 $faktorListrik = (float) ($tenant->faktor_kali_listrik ?: 1.0);
-                $finalPemakaian = ($akhir >= $awal) ? round(($akhir - $awal) * $faktorListrik, 2) : ($pemakaian < 0 ? 0.00 : $pemakaian);
+                $finalPemakaian = ($akhir >= $awal) ? round(($akhir - $awal) * $faktorListrik, 4) : ($pemakaian < 0 ? 0 : $pemakaian);
 
                 // Simpan atau perbarui pembacaan
                 TenantEnergyReading::updateOrCreate(

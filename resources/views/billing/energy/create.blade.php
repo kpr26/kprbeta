@@ -1,7 +1,7 @@
 @extends('layouts.panel')
 
 @php
-    $n = fn ($v) => $v !== null ? number_format($v, 2, ',', '.') : '—';
+    $n = fn ($v) => \App\Helpers\BillingHelper::formatMeter($v);
     $namaBulan = [
         1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
         5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
@@ -110,11 +110,11 @@
                         Stand Awal (Bulan Lalu):
                     </label>
                     @if(auth()->user()->isSuperAdmin())
-                        <input type="number" step="0.01" inputmode="decimal" name="stand_awal" id="standAwal" class="form-control" style="font-size:1.15rem; font-weight:800; font-family:monospace; border-color:#cbd5e1; padding:8px 12px;" value="{{ old('stand_awal', $existingReading ? (float)$existingReading->stand_awal : (float)$prevStand) }}" required oninput="calcLiveUsage()">
+                        <input type="number" step="any" inputmode="decimal" name="stand_awal" id="standAwal" class="form-control" style="font-size:1.15rem; font-weight:800; font-family:monospace; border-color:#cbd5e1; padding:8px 12px;" value="{{ old('stand_awal', $existingReading ? \App\Helpers\BillingHelper::formatRaw($existingReading->stand_awal) : ($prevStand !== null ? \App\Helpers\BillingHelper::formatRaw($prevStand) : '')) }}" required oninput="calcLiveUsage()">
                         <small style="color:var(--text-muted); font-size:0.72rem;">*Super Admin dapat menyesuaikan angka stand awal jika diperlukan</small>
                     @else
-                        <input type="text" readonly class="form-control" style="background:var(--bg-main); font-weight:700; font-family:monospace; font-size:1.1rem; color:var(--text-secondary); cursor:not-allowed;" value="{{ number_format($existingReading ? $existingReading->stand_awal : $prevStand, 2, ',', '.') }}">
-                        <input type="hidden" name="stand_awal" id="standAwal" value="{{ $existingReading ? $existingReading->stand_awal : $prevStand }}">
+                        <input type="text" readonly class="form-control" style="background:var(--bg-main); font-weight:700; font-family:monospace; font-size:1.1rem; color:var(--text-secondary); cursor:not-allowed;" value="{{ \App\Helpers\BillingHelper::formatMeter($existingReading ? $existingReading->stand_awal : $prevStand) }}">
+                        <input type="hidden" name="stand_awal" id="standAwal" value="{{ $existingReading ? \App\Helpers\BillingHelper::formatRaw($existingReading->stand_awal) : \App\Helpers\BillingHelper::formatRaw($prevStand) }}">
                         <small style="color:var(--text-muted); font-size:0.72rem;">*Diambil otomatis dari akhir bulan lalu</small>
                     @endif
                 </div>
@@ -122,7 +122,7 @@
                     <label style="font-size:0.8rem; font-weight:700; color:#facc15; display:block; margin-bottom:6px;">
                         Stand Akhir Bulan Ini: *
                     </label>
-                    <input type="number" step="0.01" inputmode="decimal" name="stand_akhir" id="standAkhir" class="form-control" style="font-size:1.3rem; font-weight:800; font-family:monospace; border-color:#facc15; padding:10px 14px;" placeholder="Contoh: 12540.50" value="{{ old('stand_akhir', $existingReading?->stand_akhir) }}" required oninput="calcLiveUsage()">
+                    <input type="number" step="any" inputmode="decimal" name="stand_akhir" id="standAkhir" class="form-control" style="font-size:1.3rem; font-weight:800; font-family:monospace; border-color:#facc15; padding:10px 14px;" placeholder="Contoh: 12540.5 atau 4512.8" value="{{ old('stand_akhir', $existingReading && $existingReading->stand_akhir !== null ? \App\Helpers\BillingHelper::formatRaw($existingReading->stand_akhir) : '') }}" required oninput="calcLiveUsage()">
                     @error('stand_akhir')<span style="color:var(--danger); font-size:0.75rem;">{{ $message }}</span>@enderror
                 </div>
             </div>
@@ -142,7 +142,7 @@
                         <label style="font-size:0.78rem; font-weight:600; color:var(--text-secondary); display:block; margin-bottom:4px;">
                             Pemakaian Manual (kWh):
                         </label>
-                        <input type="number" step="0.01" name="pemakaian" id="manualPemakaian" class="form-control" style="font-family:monospace; font-weight:700;" placeholder="Otomatis mengikuti kalkulasi stand" value="{{ old('pemakaian', ($existingReading && $existingReading->is_special_case) ? $existingReading->pemakaian : '') }}" {{ old('is_special_case', $existingReading?->is_special_case) ? '' : 'disabled' }}>
+                        <input type="number" step="any" name="pemakaian" id="manualPemakaian" class="form-control" style="font-family:monospace; font-weight:700;" placeholder="Otomatis mengikuti kalkulasi stand" value="{{ old('pemakaian', ($existingReading && $existingReading->is_special_case && $existingReading->pemakaian !== null) ? \App\Helpers\BillingHelper::formatRaw($existingReading->pemakaian) : '') }}" {{ old('is_special_case', $existingReading?->is_special_case) ? '' : 'disabled' }}>
                     </div>
                     <div>
                         <label style="font-size:0.78rem; font-weight:600; color:var(--text-secondary); display:block; margin-bottom:4px;">
@@ -243,7 +243,7 @@ function calcLiveUsage() {
 
     const awal = awalInput ? (parseFloat(awalInput.value) || 0) : standAwalVal;
     const akhir = parseFloat(inputVal) || 0;
-    const usage = Math.max(0, (akhir - awal) * faktor);
+    const usage = Math.round(Math.max(0, (akhir - awal) * faktor) * 10000) / 10000;
 
     box.style.display = 'block';
 
@@ -297,7 +297,7 @@ function calcLiveUsage() {
         box.innerHTML = `
             <div style="display:flex; justify-content:space-between; align-items:center;">
                 <span>Kalkulasi Pemakaian Listrik:</span>
-                <strong style="font-size:1.15rem; font-family:monospace;">+${usage.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kWh</strong>
+                <strong style="font-size:1.15rem; font-family:monospace;">+${usage.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 4 })} kWh</strong>
             </div>
         `;
         btnSubmit.disabled = false;
