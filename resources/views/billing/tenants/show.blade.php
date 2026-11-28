@@ -415,8 +415,8 @@
                             <th colspan="4" style="padding:8px 10px; text-align:center; background:rgba(56,189,248,0.08); color:#38bdf8; border-left:2px solid rgba(56,189,248,0.35);">
                                 🚗⚡ kWh EV Charger
                             </th>
-                            <th colspan="2" style="padding:8px 10px; text-align:center; background:rgba(255,255,255,0.03); color:var(--text-secondary); border-left:2px solid var(--border-color);">
-                                Total &amp; Petugas
+                            <th rowspan="2" style="padding:10px 12px; text-align:left; vertical-align:middle; color:var(--text-muted); border-left:2px solid var(--border-color);">
+                                Petugas &amp; Tgl
                             </th>
                         </tr>
                         <tr style="border-bottom:2px solid var(--border-color); font-size:0.7rem; text-transform:uppercase; color:var(--text-muted);">
@@ -429,9 +429,6 @@
                             <th style="padding:7px 8px; text-align:right; background:rgba(56,189,248,0.04);">Stand Akhir</th>
                             <th style="padding:7px 8px; text-align:right; background:rgba(56,189,248,0.04);">Pemakaian &amp; Trend</th>
                             <th style="padding:7px 6px; text-align:center; background:rgba(56,189,248,0.04);">Foto</th>
-
-                            <th style="padding:7px 8px; text-align:right; border-left:2px solid var(--border-color);">Total kWh</th>
-                            <th style="padding:7px 10px; text-align:left;">Petugas &amp; Tgl</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -498,16 +495,8 @@
                                     @endif
                                 </td>
 
-                                {{-- KOLOM TOTAL & PETUGAS --}}
-                                <td style="padding:10px 8px; text-align:right; border-left:2px solid var(--border-color);">
-                                    @if($row->total_kwh !== null)
-                                        <div style="font-weight:800; color:var(--text-primary); font-family:monospace; white-space:nowrap;">{{ $n($row->total_kwh) }} kWh</div>
-                                        <div style="margin-top:3px;">{!! $renderTrend($row->total_diff, $row->total_pct) !!}</div>
-                                    @else
-                                        <span style="color:var(--text-muted);">—</span>
-                                    @endif
-                                </td>
-                                <td style="padding:10px 10px;">
+                                {{-- KOLOM PETUGAS --}}
+                                <td style="padding:10px 12px; border-left:2px solid var(--border-color);">
                                     <div style="font-size:0.78rem; font-weight:600; color:var(--text-primary);">{{ $row->petugas }}</div>
                                     <div style="font-size:0.7rem; color:var(--text-muted);">{{ $row->tanggal_catat?->format('d/m/Y') ?? '—' }}</div>
                                     @if($reg?->catatan && $reg->catatan !== 'Meteran EV Charger')
@@ -517,7 +506,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="11" style="padding:24px; text-align:center; color:var(--text-muted);">
+                                <td colspan="10" style="padding:24px; text-align:center; color:var(--text-muted);">
                                     Belum ada riwayat pencatatan listrik untuk tenant ini.
                                 </td>
                             </tr>
