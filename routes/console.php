@@ -67,6 +67,7 @@ Illuminate\Support\Facades\Schedule::call(function () {
 })
     ->everyMinute()
     ->name('whatsapp-daily-summary')
+    ->withoutOverlapping(10)
     ->when(function () {
         try {
             if (! Illuminate\Support\Facades\Schema::hasTable('whatsapp_notification_settings')) {

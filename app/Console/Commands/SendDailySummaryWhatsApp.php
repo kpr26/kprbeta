@@ -96,6 +96,44 @@ class SendDailySummaryWhatsApp extends Command
             return self::FAILURE;
         }
 
+        // Pengaman Ganda Anti-Duplikasi (Atomic DB Lock):
+        // Mencegah pengiriman 2x jika ada dua proses cron/web-cron berjalan bersamaan pada detik yang sama.
+        $isScheduledRun = ! $this->option('target') && ! $this->option('date');
+        if ($isScheduledRun) {
+            $acquired = \Illuminate\Support\Facades\DB::transaction(function () use ($setting) {
+                $locked = WhatsappSetting::where('id', $setting->id)->lockForUpdate()->first();
+                if (! $locked) {
+                    return false;
+                }
+
+                if ($locked->isSentToday()) {
+                    return false;
+                }
+
+                $today = now('Asia/Jakarta')->toDateString();
+                $dateStr = $locked->last_sent_date
+                    ? (is_string($locked->last_sent_date) ? substr($locked->last_sent_date, 0, 10) : $locked->last_sent_date->format('Y-m-d'))
+                    : null;
+
+                if ($dateStr === $today && $locked->last_sent_status === 'PROCESSING' && $locked->last_sent_at && $locked->last_sent_at->gt(now('Asia/Jakarta')->subMinutes(2))) {
+                    return false;
+                }
+
+                $locked->update([
+                    'last_sent_date'   => $today,
+                    'last_sent_at'     => now('Asia/Jakarta'),
+                    'last_sent_status' => 'PROCESSING',
+                ]);
+
+                return true;
+            });
+
+            if (! $acquired) {
+                $this->info('Pengiriman otomatis hari ini sudah selesai atau sedang diproses oleh worker lain. Melewati eksekusi.');
+                return self::SUCCESS;
+            }
+        }
+
         \Illuminate\Support\Facades\Log::info("[SendDailySummaryWhatsApp] Memulai pengiriman ringkasan harian (" . count($targets) . " target): " . implode(', ', $targets));
 
         $allSuccess = true;

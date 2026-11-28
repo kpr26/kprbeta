@@ -296,4 +296,32 @@ class WhatsAppNotificationTest extends TestCase
 
         \Carbon\Carbon::setTestNow();
     }
+
+    public function test_daily_summary_command_never_sends_more_than_once_per_day(): void
+    {
+        \Illuminate\Support\Facades\Http::fake([
+            'https://api.fonnte.com/send' => \Illuminate\Support\Facades\Http::response(['status' => true, 'detail' => 'sent'], 200),
+        ]);
+
+        $setting = WhatsappSetting::getSetting();
+        $setting->update([
+            'fonnte_token'     => 'dummy-token-123',
+            'target_group_id'  => '120363001@g.us',
+            'target_groups'    => [['id' => '120363001@g.us', 'name' => 'Grup KPR', 'is_active' => true]],
+            'send_to_group'    => true,
+            'send_to_numbers'  => false,
+            'is_active'        => true,
+            'last_sent_date'   => null,
+            'last_sent_at'     => null,
+            'last_sent_status' => null,
+        ]);
+
+        // Eksekusi pertama hari ini -> harus mengirim tepat 1x ke Fonnte
+        $this->artisan('whatsapp:send-daily-summary')->assertSuccessful();
+        \Illuminate\Support\Facades\Http::assertSentCount(1);
+
+        // Eksekusi kedua pada hari yang sama -> harus dilewati (tetap total 1 request HTTP!)
+        $this->artisan('whatsapp:send-daily-summary')->assertSuccessful();
+        \Illuminate\Support\Facades\Http::assertSentCount(1);
+    }
 }
