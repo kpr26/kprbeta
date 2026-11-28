@@ -68,7 +68,9 @@
                             $dirBg    = $isUp ? 'rgba(239,68,68,0.14)' : 'rgba(56,189,248,0.14)';
                             $arrow    = $isUp ? '▲' : '▼';
                             $sign     = $isUp ? '+' : '-';
-                            $pctText  = $item->pct !== null ? ' (' . ($isUp ? '+' : '') . str_replace('.', ',', (string)$item->pct) . '%)' : ' (Lonjakan baru)';
+                            $pctVal   = $item->pct !== null ? (float) $item->pct : ($isUp ? 100.0 : -100.0);
+                            $pctNum   = rtrim(rtrim(number_format(abs($pctVal), 1, ',', '.'), '0'), ',');
+                            $pctText  = ' (' . $sign . ($pctNum === '' ? '0' : $pctNum) . '%)';
                             $editRoute = $isEnergy
                                 ? route('billing.energy.create', ['tenant_id' => $t->id, 'meter_type' => $item->meter_type, 'year' => $year, 'month' => $month])
                                 : route('billing.water.create', ['tenant_id' => $t->id, 'year' => $year, 'month' => $month]);

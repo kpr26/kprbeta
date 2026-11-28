@@ -243,7 +243,9 @@
             // Naik penggunaan = merah/oranye (#f87171), Turun penggunaan = hijau (#4ade80)
             $color = $isUp ? '#f87171' : '#4ade80';
             $bg    = $isUp ? 'rgba(239,68,68,0.12)' : 'rgba(34,197,94,0.12)';
-            $pctText = $pct !== null ? ' (' . ($isUp ? '+' : '') . str_replace('.', ',', (string)$pct) . '%)' : '';
+            $pctVal = $pct !== null ? (float) $pct : ($isUp ? 100.0 : -100.0);
+            $pctNum = rtrim(rtrim(number_format(abs($pctVal), 1, ',', '.'), '0'), ',');
+            $pctText = ' (' . $sign . ($pctNum === '' ? '0' : $pctNum) . '%)';
             $valText = $sign . $n(abs($diff)) . ($unitLabel ? ' ' . $unitLabel : '');
             return '<span style="display:inline-flex; align-items:center; gap:3px; padding:1px 6px; border-radius:4px; background:' . $bg . '; color:' . $color . '; font-size:0.7rem; font-weight:700; white-space:nowrap;">' . $arrow . ' ' . $valText . $pctText . '</span>';
         };

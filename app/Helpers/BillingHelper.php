@@ -85,10 +85,10 @@ class BillingHelper
                 $currUse = (float) $curr->pemakaian;
                 $prevUse = (float) $prev->pemakaian;
                 $diff    = round($currUse - $prevUse, 4);
-                $pct     = $prevUse > 0 ? round(($diff / $prevUse) * 100, 1) : null;
+                $pct     = $prevUse > 0 ? round(($diff / $prevUse) * 100, 1) : ($diff > 0 ? 100.0 : 0.0);
 
-                $isUp   = ($pct !== null && $pct >= 100 && $diff >= 100) || ($prevUse == 0 && $currUse >= 200) || $diff >= 2000;
-                $isDown = ($pct !== null && $pct <= -50 && abs($diff) >= 100) || ($prevUse >= 100 && $currUse == 0) || $diff <= -2000;
+                $isUp   = ($pct >= 100 && $diff >= 100) || ($prevUse == 0 && $currUse >= 200) || $diff >= 2000;
+                $isDown = ($pct <= -50 && abs($diff) >= 100) || ($prevUse >= 100 && $currUse == 0) || $diff <= -2000;
 
                 if (! $isUp && ! $isDown) {
                     continue;
@@ -164,10 +164,10 @@ class BillingHelper
             $currUse = (float) $curr->pemakaian;
             $prevUse = (float) $prev->pemakaian;
             $diff    = round($currUse - $prevUse, 4);
-            $pct     = $prevUse > 0 ? round(($diff / $prevUse) * 100, 1) : null;
+            $pct     = $prevUse > 0 ? round(($diff / $prevUse) * 100, 1) : ($diff > 0 ? 100.0 : 0.0);
 
-            $isUp   = ($pct !== null && $pct >= 100 && $diff >= 5) || ($prevUse == 0 && $currUse >= 10) || $diff >= 25;
-            $isDown = ($pct !== null && $pct <= -50 && abs($diff) >= 5) || ($prevUse >= 5 && $currUse == 0) || $diff <= -25;
+            $isUp   = ($pct >= 100 && $diff >= 5) || ($prevUse == 0 && $currUse >= 10) || $diff >= 25;
+            $isDown = ($pct <= -50 && abs($diff) >= 5) || ($prevUse >= 5 && $currUse == 0) || $diff <= -25;
 
             if (! $isUp && ! $isDown) {
                 continue;

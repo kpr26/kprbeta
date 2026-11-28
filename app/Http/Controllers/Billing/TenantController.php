@@ -196,13 +196,13 @@ class TenantController extends Controller
             $prevTotUse = ($prevRegUse !== null || $prevEvUse !== null) ? round(($prevRegUse ?? 0) + ($prevEvUse ?? 0), 4) : null;
 
             $regDiff = ($regUse !== null && $prevRegUse !== null) ? round($regUse - $prevRegUse, 4) : null;
-            $regPct  = ($regDiff !== null && $prevRegUse > 0) ? round(($regDiff / $prevRegUse) * 100, 1) : null;
+            $regPct  = $regDiff !== null ? ($prevRegUse > 0 ? round(($regDiff / $prevRegUse) * 100, 1) : ($regDiff > 0 ? 100.0 : 0.0)) : null;
 
             $evDiff = ($evUse !== null && $prevEvUse !== null) ? round($evUse - $prevEvUse, 4) : null;
-            $evPct  = ($evDiff !== null && $prevEvUse > 0) ? round(($evDiff / $prevEvUse) * 100, 1) : null;
+            $evPct  = $evDiff !== null ? ($prevEvUse > 0 ? round(($evDiff / $prevEvUse) * 100, 1) : ($evDiff > 0 ? 100.0 : 0.0)) : null;
 
             $totDiff = ($totUse !== null && $prevTotUse !== null) ? round($totUse - $prevTotUse, 4) : null;
-            $totPct  = ($totDiff !== null && $prevTotUse > 0) ? round(($totDiff / $prevTotUse) * 100, 1) : null;
+            $totPct  = $totDiff !== null ? ($prevTotUse > 0 ? round(($totDiff / $prevTotUse) * 100, 1) : ($totDiff > 0 ? 100.0 : 0.0)) : null;
 
             $energyMonthlyRows[] = (object) [
                 'periode_label' => $sample->periode_label,
@@ -231,7 +231,7 @@ class TenantController extends Controller
             $wUse = (float) $wr->pemakaian;
             $prevWUse = $prevWr ? (float) $prevWr->pemakaian : null;
             $wDiff = $prevWUse !== null ? round($wUse - $prevWUse, 4) : null;
-            $wPct  = ($wDiff !== null && $prevWUse > 0) ? round(($wDiff / $prevWUse) * 100, 1) : null;
+            $wPct  = $wDiff !== null ? ($prevWUse > 0 ? round(($wDiff / $prevWUse) * 100, 1) : ($wDiff > 0 ? 100.0 : 0.0)) : null;
 
             $waterMonthlyRows[] = (object) [
                 'reading'       => $wr,
