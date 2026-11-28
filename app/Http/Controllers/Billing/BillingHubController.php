@@ -11,6 +11,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use App\Services\Billing\TenantMeterPdfService;
+use App\Services\Billing\GoogleDriveBackupService;
 
 class BillingHubController extends Controller
 {
@@ -869,5 +871,110 @@ class BillingHubController extends Controller
             'namaBulan',
             'tenantId'
         ));
+    }
+
+    /**
+     * Unduh File Dokumen PDF Resmi untuk Satu Unit Tertentu
+     */
+    public function downloadUnitPdf(Request $request, Tenant $tenant, TenantMeterPdfService $pdfService)
+    {
+        $year  = (int) $request->input('year', now()->year);
+        $month = (int) $request->input('month', now()->month);
+
+        $tEnergies = TenantEnergyReading::with('user')
+            ->where('tenant_id', $tenant->id)
+            ->where('periode_tahun', $year)
+            ->where('periode_bulan', $month)
+            ->get();
+        $regE = $tEnergies->firstWhere('meter_type', 'regular') ?? $tEnergies->where('meter_type', '!=', 'ev')->first() ?? $tEnergies->first();
+        $evE  = $tEnergies->firstWhere('meter_type', 'ev') ?? $tEnergies->firstWhere('meter_type', 'ev_charger');
+
+        $w = TenantWaterReading::with('user')
+            ->where('tenant_id', $tenant->id)
+            ->where('periode_tahun', $year)
+            ->where('periode_bulan', $month)
+            ->first();
+
+        $pdfContent = $pdfService->generateUnitPdf($tenant, $year, $month, $regE, $evE, $w);
+
+        $namaBulan = [1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'][$month] ?? (string)$month;
+        $unitCode = trim(($tenant->lantai ? "{$tenant->lantai}_" : '') . $tenant->nomor_unit, '_');
+        $safeUnit = preg_replace('/[^A-Za-z0-9_\-]/', '_', $unitCode);
+        $filename = "Bukti_Meteran_Unit_{$safeUnit}_{$namaBulan}_{$year}.pdf";
+
+        return response($pdfContent, 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => "inline; filename=\"{$filename}\"",
+            'Content-Length'      => strlen($pdfContent),
+        ]);
+    }
+
+    /**
+     * Unduh Paket ZIP Khusus Google Drive (Tersusun per Unit & PDF per Unit)
+     */
+    public function downloadGoogleDriveZip(Request $request, GoogleDriveBackupService $driveService)
+    {
+        $year   = (int) $request->input('year', now()->year);
+        $month  = (int) $request->input('month', now()->month);
+        $lantai = $request->input('lantai');
+
+        $tempFile = $driveService->createGoogleDriveZipArchive($year, $month, $lantai);
+
+        $zipData = file_get_contents($tempFile);
+        if (file_exists($tempFile)) {
+            @unlink($tempFile);
+        }
+
+        $namaBulan = [1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'][$month] ?? (string)$month;
+        $downloadName = "Backup_GoogleDrive_Meteran_{$namaBulan}_{$year}.zip";
+
+        return response($zipData, 200, [
+            'Content-Type'        => 'application/zip',
+            'Content-Disposition' => "attachment; filename=\"{$downloadName}\"",
+            'Content-Length'      => strlen($zipData),
+            'Pragma'              => 'no-cache',
+        ]);
+    }
+
+    /**
+     * AJAX/API Status & Konfigurasi Google Drive
+     */
+    public function getGoogleDriveStatus(GoogleDriveBackupService $driveService)
+    {
+        $cred = $driveService->getServiceAccountCredentials();
+
+        return response()->json([
+            'folder_id'              => $driveService->getTargetFolderId(),
+            'folder_url'             => $driveService->getTargetFolderUrl(),
+            'is_configured'          => $driveService->isApiConfigured(),
+            'service_account_email'  => $cred['client_email'] ?? null,
+        ]);
+    }
+
+    /**
+     * Auto Upload / Sinkronisasi Langsung ke Google Drive API
+     */
+    public function syncGoogleDrive(Request $request, GoogleDriveBackupService $driveService)
+    {
+        if (! Auth::user()->isSuperAdmin()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Hanya Super Admin yang diizinkan melakukan sinkronisasi Google Drive.',
+            ], 403);
+        }
+
+        $year   = (int) $request->input('year', now()->year);
+        $month  = (int) $request->input('month', now()->month);
+        $lantai = $request->input('lantai');
+
+        try {
+            $result = $driveService->syncToGoogleDrive($year, $month, $lantai);
+            return response()->json($result);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal sinkronisasi Google Drive: ' . $e->getMessage(),
+            ], 500);
+        }
     }
 }

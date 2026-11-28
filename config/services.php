@@ -42,4 +42,11 @@ return [
         'country_code' => env('FONNTE_COUNTRY_CODE', '62'),
     ],
 
+    'google_drive' => [
+        'folder_id' => env('GOOGLE_DRIVE_FOLDER_ID', '1_T4ZVqeet6BXal7w_5dNBKfwwgPF6MeS'),
+        'folder_url' => env('GOOGLE_DRIVE_FOLDER_URL', 'https://drive.google.com/drive/folders/1_T4ZVqeet6BXal7w_5dNBKfwwgPF6MeS?usp=drive_link'),
+        'service_account_json' => env('GOOGLE_SERVICE_ACCOUNT_JSON'),
+        'service_account_path' => env('GOOGLE_SERVICE_ACCOUNT_PATH', storage_path('app/google-service-account.json')),
+    ],
+
 ];

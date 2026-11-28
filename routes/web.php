@@ -326,10 +326,14 @@ Route::middleware('auth')->group(function () {
         Route::post('/quick-input', [BillingHubController::class, 'storeQuickInput'])->name('quick-input.store');
         Route::get('/api/tenant-stand', [BillingHubController::class, 'getTenantStand'])->name('api.tenant-stand');
 
-        // Sub Menu 2c: Bukti Foto Meteran (Galeri & Export Backup ZIP / PDF)
+        // Sub Menu 2c: Bukti Foto Meteran (Galeri & Export Backup ZIP / PDF / Google Drive)
         Route::get('/photos', [BillingHubController::class, 'photoGallery'])->name('photos');
         Route::get('/photos/zip', [BillingHubController::class, 'downloadPhotosZip'])->name('photos.zip');
         Route::get('/photos/print', [BillingHubController::class, 'printPhotoReport'])->name('photos.print');
+        Route::get('/photos/unit-pdf/{tenant}', [BillingHubController::class, 'downloadUnitPdf'])->name('photos.unit-pdf');
+        Route::get('/photos/gdrive-zip', [BillingHubController::class, 'downloadGoogleDriveZip'])->name('photos.gdrive-zip');
+        Route::post('/photos/gdrive-sync', [BillingHubController::class, 'syncGoogleDrive'])->name('photos.gdrive-sync');
+        Route::get('/photos/gdrive-status', [BillingHubController::class, 'getGoogleDriveStatus'])->name('photos.gdrive-status');
 
         // Sub Menu 2a: Tenant Energy Usage (Penggunaan Listrik Bulanan)
         Route::prefix('energy')->name('energy.')->group(function () {
