@@ -32,6 +32,10 @@ class SendDailySummaryWhatsApp extends Command
      */
     public function handle(ExecutiveSummaryService $summaryService, FonnteService $fonnteService): int
     {
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(120);
+        }
+
         $dateInput = $this->option('date');
         $date = $dateInput ? Carbon::parse($dateInput)->timezone('Asia/Jakarta') : Carbon::now('Asia/Jakarta');
 
@@ -97,7 +101,7 @@ class SendDailySummaryWhatsApp extends Command
         }
 
         // Pengaman Ganda Anti-Duplikasi (Atomic DB Lock):
-        // Mencegah pengiriman 2x jika ada dua proses cron/web-cron berjalan bersamaan pada detik yang sama.
+        // Mencegah pengiriman 2x pada hari yang sama, termasuk jika proses sebelumnya masih PROCESSING atau terlambat.
         $isScheduledRun = ! $this->option('target') && ! $this->option('date');
         if ($isScheduledRun) {
             $acquired = \Illuminate\Support\Facades\DB::transaction(function () use ($setting) {
@@ -106,21 +110,13 @@ class SendDailySummaryWhatsApp extends Command
                     return false;
                 }
 
-                if ($locked->isSentToday()) {
-                    return false;
-                }
-
-                $today = now('Asia/Jakarta')->toDateString();
-                $dateStr = $locked->last_sent_date
-                    ? (is_string($locked->last_sent_date) ? substr($locked->last_sent_date, 0, 10) : $locked->last_sent_date->format('Y-m-d'))
-                    : null;
-
-                if ($dateStr === $today && $locked->last_sent_status === 'PROCESSING' && $locked->last_sent_at && $locked->last_sent_at->gt(now('Asia/Jakarta')->subMinutes(2))) {
+                // Jika hari ini sudah pernah terkirim ATAU sedang/sudah diproses, hentikan mutlak (maks 1x per hari)
+                if ($locked->hasAttemptedOrSentToday()) {
                     return false;
                 }
 
                 $locked->update([
-                    'last_sent_date'   => $today,
+                    'last_sent_date'   => now('Asia/Jakarta')->toDateString(),
                     'last_sent_at'     => now('Asia/Jakarta'),
                     'last_sent_status' => 'PROCESSING',
                 ]);
@@ -140,26 +136,28 @@ class SendDailySummaryWhatsApp extends Command
         $successCount = 0;
         $failCount = 0;
 
-        foreach ($targets as $target) {
-            $this->info("Mengirimkan notifikasi ke: {$target} via Fonnte...");
-            $result = $fonnteService->sendMessage($target, $message);
+        try {
+            foreach ($targets as $target) {
+                $this->info("Mengirimkan notifikasi ke: {$target} via Fonnte...");
+                $result = $fonnteService->sendMessage($target, $message);
 
-            if ($result['success']) {
-                $successCount++;
-                $this->info("✔ Berhasil dikirim ke {$target}!");
-            } else {
-                $failCount++;
-                $allSuccess = false;
-                $this->error("✖ Gagal dikirim ke {$target}: " . ($result['message'] ?? 'Terjadi kesalahan Fonnte.'));
+                if ($result['success']) {
+                    $successCount++;
+                    $this->info("✔ Berhasil dikirim ke {$target}!");
+                } else {
+                    $failCount++;
+                    $allSuccess = false;
+                    $this->error("✖ Gagal dikirim ke {$target}: " . ($result['message'] ?? 'Terjadi kesalahan Fonnte.'));
+                }
             }
-        }
+        } finally {
+            \Illuminate\Support\Facades\Log::info("[SendDailySummaryWhatsApp] Selesai mengirim. Sukses: {$successCount}, Gagal: {$failCount}");
 
-        \Illuminate\Support\Facades\Log::info("[SendDailySummaryWhatsApp] Selesai mengirim. Sukses: {$successCount}, Gagal: {$failCount}");
-
-        // Rekam riwayat pengiriman harian agar sistem catch-up tidak mengirim ulang
-        if (! $this->option('target') && ! $this->option('date')) {
-            $status = $allSuccess ? 'SUCCESS' : ($successCount > 0 ? 'PARTIAL_SUCCESS' : 'FAILED');
-            $setting->markAsSentToday($status);
+            // Rekam status akhir secara pasti (termasuk jika terjadi exception di tengah loop)
+            if ($isScheduledRun) {
+                $status = ($allSuccess && $successCount > 0) ? 'SUCCESS' : ($successCount > 0 ? 'PARTIAL_SUCCESS' : 'FAILED');
+                $setting->markAsSentToday($status);
+            }
         }
 
         return $allSuccess ? self::SUCCESS : self::FAILURE;

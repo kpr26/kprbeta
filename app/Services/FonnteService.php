@@ -108,7 +108,7 @@ class FonnteService
             // Body: target, message, countryCode
             $response = Http::withHeaders([
                 'Authorization' => $activeToken,
-            ])->timeout(20)->post($this->url, [
+            ])->connectTimeout(5)->timeout(15)->post($this->url, [
                 'target'      => $target,
                 'message'     => $message,
                 'countryCode' => $this->countryCode,

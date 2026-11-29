@@ -67,7 +67,7 @@ Illuminate\Support\Facades\Schedule::call(function () {
 })
     ->everyMinute()
     ->name('whatsapp-daily-summary')
-    ->withoutOverlapping(10)
+    ->withoutOverlapping(15)
     ->when(function () {
         try {
             if (! Illuminate\Support\Facades\Schema::hasTable('whatsapp_notification_settings')) {
@@ -81,8 +81,8 @@ Illuminate\Support\Facades\Schedule::call(function () {
                 return false;
             }
 
-            // 2. Jika hari ini sudah berhasil dikirim secara otomatis
-            if ($setting->isSentToday()) {
+            // 2. Jika hari ini sudah berhasil dikirim ATAU sedang/pernah diproses secara otomatis
+            if ($setting->hasAttemptedOrSentToday()) {
                 return false;
             }
 

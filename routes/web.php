@@ -407,6 +407,23 @@ Route::get('/cron/trigger-schedule/{key}', function ($key, Illuminate\Http\Reque
                 'last_sent_status'  => $setting->last_sent_status,
             ];
 
+            // Jika diminta ?logs=1, sertakan 25 baris log terakhir terkait WhatsApp/Scheduler
+            if ($request->has('logs')) {
+                $logFile = storage_path('logs/laravel.log');
+                $recentLogs = [];
+                if (file_exists($logFile)) {
+                    $lines = @file($logFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+                    $tail = array_slice($lines, -300);
+                    foreach ($tail as $line) {
+                        if (str_contains($line, '[Scheduler]') || str_contains($line, '[SendDailySummaryWhatsApp]') || str_contains($line, '[FonnteService]')) {
+                            $recentLogs[] = $line;
+                        }
+                    }
+                    $recentLogs = array_slice($recentLogs, -25);
+                }
+                $diagnostic['recent_logs'] = $recentLogs;
+            }
+
             // Jika dipanggil dengan ?direct=1, jalankan simulasi dry-run secara aman tanpa mengirim pesan live
             // (kecuali disertai ?force_send=1 secara eksplisit)
             if ($request->has('direct') || $request->has('test')) {

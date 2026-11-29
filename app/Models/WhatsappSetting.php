@@ -57,6 +57,21 @@ class WhatsappSetting extends Model
     }
 
     /**
+     * Memeriksa apakah pengiriman otomatis hari ini sudah selesai ATAU sedang berjalan (termasuk lock PROCESSING)
+     * agar tidak pernah terjadi pengiriman ganda walaupun proses sebelumnya lambat/terhenti.
+     */
+    public function hasAttemptedOrSentToday(): bool
+    {
+        if (empty($this->last_sent_date)) {
+            return false;
+        }
+
+        $today = now('Asia/Jakarta')->toDateString();
+        $dateStr = is_string($this->last_sent_date) ? substr($this->last_sent_date, 0, 10) : $this->last_sent_date->format('Y-m-d');
+        return $dateStr === $today && in_array($this->last_sent_status, ['SUCCESS', 'PARTIAL_SUCCESS', 'SENT', 'PROCESSING'], true);
+    }
+
+    /**
      * Menandai bahwa notifikasi harian sudah terkirim hari ini
      */
     public function markAsSentToday(string $status = 'SUCCESS'): void

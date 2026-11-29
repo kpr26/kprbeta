@@ -323,5 +323,23 @@ class WhatsAppNotificationTest extends TestCase
         // Eksekusi kedua pada hari yang sama -> harus dilewati (tetap total 1 request HTTP!)
         $this->artisan('whatsapp:send-daily-summary')->assertSuccessful();
         \Illuminate\Support\Facades\Http::assertSentCount(1);
+
+        // Simulasikan kasus PROCESSING tersisa dari pukul 13:30, dicek ulang 3 menit kemudian pukul 13:33 -> TETAP harus diblok!
+        \Carbon\Carbon::setTestNow(\Carbon\Carbon::create(2026, 11, 29, 13, 33, 2, 'Asia/Jakarta'));
+        $setting->update([
+            'scheduled_time'   => '13:30',
+            'last_sent_date'   => '2026-11-29',
+            'last_sent_at'     => \Carbon\Carbon::create(2026, 11, 29, 13, 30, 2, 'Asia/Jakarta'),
+            'last_sent_status' => 'PROCESSING',
+        ]);
+
+        $schedule = app(\Illuminate\Console\Scheduling\Schedule::class);
+        $event = collect($schedule->events())->first(fn ($e) => str_contains((string) $e->description, 'Kirim executive summary harian'));
+        $this->assertFalse($event->filtersPass(app()));
+
+        $this->artisan('whatsapp:send-daily-summary')->assertSuccessful();
+        \Illuminate\Support\Facades\Http::assertSentCount(1);
+
+        \Carbon\Carbon::setTestNow();
     }
 }
