@@ -693,25 +693,20 @@ class GoogleDriveBackupService
 
         $zip->addFromString("{$rootFolderName}/MANIFEST_REKAP_{$namaBulan}_{$year}.csv", $manifestContent);
 
-        // 6. Tambahkan Petunjuk / README Google Drive
-        $targetUrl = $this->getTargetFolderUrl();
-        $targetId  = $this->getTargetFolderId();
-        $readme = "ARSIP BACKUP METERAN LISTRIK & AIR TENANT KE GOOGLE DRIVE\r\n"
+        // 6. Tambahkan Petunjuk / README Arsip Backup
+        $readme = "ARSIP BACKUP METERAN LISTRIK & AIR TENANT\r\n"
             . "Periode       : {$namaBulan} {$year}\r\n"
             . "Total Unit    : " . count($tenants) . " Unit\r\n"
-            . "Target Folder : Google Drive [{$targetId}]\r\n"
-            . "Link Folder   : {$targetUrl}\r\n"
             . "=========================================================================\r\n"
             . "STRUKTUR FILE DALAM FOLDER:\r\n"
-            . "- Folder utama '{$rootFolderName}' dapat langsung diunggah / di-drag & drop ke Google Drive.\r\n"
-            . "- Di dalam folder utama, setiap unit telah tersusun rapi dalam subfolder tersendiri.\r\n"
+            . "- Folder utama '{$rootFolderName}' tersusun rapi per unit dalam subfolder tersendiri.\r\n"
             . "- Setiap subfolder unit berisi:\r\n"
             . "  1. Dokumen resmi 'Bukti_Meteran_Unit_[Unit]_[Bulan]_[Tahun].pdf' dengan format standar PDF.\r\n"
             . "  2. File foto fisik meteran listrik (Foto_Listrik_Unit_[Unit].jpg)\r\n"
             . "  3. File foto fisik meteran air (Foto_Water_Meter_Unit_[Unit].jpg)\r\n"
             . "  4. File foto EV Charger jika unit memiliki fasilitas EV.\r\n"
             . "=========================================================================\r\n";
-        $zip->addFromString("{$rootFolderName}/README_GOOGLE_DRIVE.txt", $readme);
+        $zip->addFromString("{$rootFolderName}/README_BACKUP.txt", $readme);
 
         $zip->close();
 

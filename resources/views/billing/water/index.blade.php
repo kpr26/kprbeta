@@ -40,8 +40,8 @@
                     🔒 Penginputan Terkunci
                 </a>
             @endif
-            <a href="{{ route('billing.photos.zip', ['year' => $year, 'month' => $month, 'type' => 'water']) }}" class="btn btn-sm" style="color:#38bdf8; border-color:rgba(56,189,248,0.4); font-weight:600;" title="Unduh arsip file foto water meter">
-                📸 Backup Foto (.ZIP)
+            <a href="{{ route('billing.photos.zip', ['year' => $year, 'month' => $month, 'type' => 'water']) }}" class="btn btn-sm" style="color:#38bdf8; border-color:rgba(56,189,248,0.4); font-weight:600;" title="Unduh arsip ZIP lengkap (foto meteran &amp; bukti PDF per unit)">
+                📦 Backup ZIP (.zip)
             </a>
             <a href="{{ route('billing.water.excel', ['year' => $year, 'month' => $month]) }}" class="btn btn-sm">
                 📥 Unduh Excel

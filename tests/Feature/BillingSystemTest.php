@@ -896,16 +896,20 @@ class BillingSystemTest extends TestCase
             'foto_meter'    => $fakeImgPath,
         ]);
 
-        // 1. Galeri Foto
+        // 1. Galeri Foto (minimalis hanya Backup ZIP, tanpa tombol/modal Google Drive)
         $responseGaleri = $this->actingAs($admin)->get(route('billing.photos', ['year' => 2026, 'month' => 11]));
         $responseGaleri->assertOk();
         $responseGaleri->assertSee('Galeri &amp; Backup Bukti Foto Meteran', false);
+        $responseGaleri->assertSee('Backup ZIP (.zip)');
+        $responseGaleri->assertDontSee('Backup to Google Drive');
+        $responseGaleri->assertDontSee('gdriveBackupModal');
         $responseGaleri->assertSee('Unit 21 D1');
 
         // 2. Export ZIP Foto
         $responseZip = $this->actingAs($admin)->get(route('billing.photos.zip', ['year' => 2026, 'month' => 11]));
         $responseZip->assertOk();
         $this->assertTrue(str_contains($responseZip->headers->get('content-type') ?? '', 'zip') || str_contains($responseZip->headers->get('content-disposition') ?? '', '.zip'));
+        $this->assertTrue(str_contains($responseZip->headers->get('content-disposition') ?? '', 'Backup_Meteran_November_2026.zip'));
 
         // 3. Print Report / Lembar Bukti Fisik
         $responsePrint = $this->actingAs($admin)->get(route('billing.photos.print', ['year' => 2026, 'month' => 11, 'tenant_id' => $tenant->id]));

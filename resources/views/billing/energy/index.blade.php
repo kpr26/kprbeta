@@ -39,8 +39,8 @@
                     🔒 Penginputan Terkunci
                 </a>
             @endif
-            <a href="{{ route('billing.photos.zip', ['year' => $year, 'month' => $month, 'type' => 'energy']) }}" class="btn btn-sm" style="color:#fde047; border-color:rgba(250,204,21,0.4); font-weight:600;" title="Unduh arsip file foto meteran listrik (termasuk EV Charger)">
-                📸 Backup Foto (.ZIP)
+            <a href="{{ route('billing.photos.zip', ['year' => $year, 'month' => $month, 'type' => 'energy']) }}" class="btn btn-sm" style="color:#fde047; border-color:rgba(250,204,21,0.4); font-weight:600;" title="Unduh arsip ZIP lengkap (foto meteran &amp; bukti PDF per unit)">
+                📦 Backup ZIP (.zip)
             </a>
             <a href="{{ route('billing.energy.excel', ['year' => $year, 'month' => $month]) }}" class="btn btn-sm">
                 📥 Unduh Excel
