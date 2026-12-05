@@ -264,6 +264,53 @@
                 </a>
             </div>
         </div>
+
+        @if(auth()->user()->canViewEquipment())
+        {{-- 5. KARTU MASTER EQUIPMENT DATA --}}
+        <div class="logsheet-choice-card" style="border-top: 4px solid var(--accent);">
+            <div>
+                <div class="choice-card-head">
+                    <div class="choice-icon-wrap" style="background:rgba(212,175,55,0.12); color:var(--accent); border:1px solid rgba(212,175,55,0.3);">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M14.5 1A4.5 4.5 0 0 0 10 5.5V9H3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1.5V5.5a3 3 0 1 1 6 0v2.75a.75.75 0 0 0 1.5 0V5.5A4.5 4.5 0 0 0 14.5 1Z" clip-rule="evenodd"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="choice-title">Master Equipment Data</h3>
+                        <span class="choice-subtitle" style="color:var(--accent);">Digital Equipment Record ({{ count(\App\Models\Equipment::categories()) }} Sub-Grup)</span>
+                    </div>
+                </div>
+
+                <p class="choice-desc">
+                    Data terperinci peralatan gedung: <b>Mekanikal, Electrical, Electronic, Plumbing, Elevator, Gondola, Fan, HVAC, Fire Alarm, BAS, Utility Room, &amp; Others</b>.
+                </p>
+
+                <div class="choice-status-box">
+                    <div class="badge" style="background:var(--info-bg); color:var(--info); border:1px solid var(--info-border); font-size:0.78rem; padding:5px 10px;">
+                        {{ auth()->user()->canManageEquipment() ? 'Akses Penuh (SPV ke Atas)' : 'Teknisi: Input & Lihat Record' }}
+                    </div>
+                    <div style="font-size:0.82rem; color:var(--text-secondary); margin-top:8px;">
+                        Catat nameplate, spesifikasi teknis, jadwal PM, serta foto unit &amp; nameplate.
+                    </div>
+                </div>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:8px;">
+                <a href="{{ route('equipment.create') }}" class="choice-btn-cta" style="background:linear-gradient(135deg, var(--gold), var(--gold-dark)); color:var(--text-on-accent) !important; border:none;">
+                    <span>+ Input Equipment Baru</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M3 10a.75.75 0 0 1 .75-.75h10.638L10.23 5.29a.75.75 0 1 1 1.04-1.08l5.5 5.25a.75.75 0 0 1 0 1.08l-5.5 5.25a.75.75 0 1 1-1.04-1.08l4.158-3.96H3.75A.75.75 0 0 1 3 10Z" clip-rule="evenodd"/>
+                    </svg>
+                </a>
+                <a href="{{ route('equipment.index') }}" class="choice-btn-cta choice-btn-cta--secondary" style="font-size:0.85rem; padding:10px 16px;">
+                    <span>Lihat Master Equipment Data</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.168 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z" clip-rule="evenodd"/>
+                    </svg>
+                </a>
+            </div>
+        </div>
+        @endif
     </div>
 
     @if (auth()->user()->isSuperAdmin())

@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DailyLogBookController;
+use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\LogsheetController;
 use App\Http\Controllers\PublicAreaLogsheetController;
 use App\Http\Controllers\PublicAreaLvsbController;
@@ -311,6 +312,21 @@ Route::middleware('auth')->group(function () {
     Route::get('/daily-log/{dailyLogBook}/edit', [DailyLogBookController::class, 'edit'])->name('daily-log.edit');
     Route::put('/daily-log/{dailyLogBook}', [DailyLogBookController::class, 'update'])->name('daily-log.update');
     Route::delete('/daily-log/{dailyLogBook}', [DailyLogBookController::class, 'destroy'])->name('daily-log.destroy');
+
+    // ── Master Equipment Data (Digital Equipment Record — SPV ke atas & Teknisi) ──
+    Route::prefix('equipment')->name('equipment.')->group(function () {
+        Route::get('/', [EquipmentController::class, 'index'])->name('index');
+        Route::get('/create', [EquipmentController::class, 'create'])->name('create');
+        Route::post('/', [EquipmentController::class, 'store'])->name('store');
+        Route::get('/export/excel', [EquipmentController::class, 'exportExcel'])->name('excel');
+        Route::get('/export/pdf', [EquipmentController::class, 'exportPdf'])->name('pdf');
+        Route::get('/kategori/{kategori}', [EquipmentController::class, 'category'])->name('category');
+        Route::get('/{equipment}', [EquipmentController::class, 'show'])->name('show')->whereNumber('equipment');
+        Route::get('/{equipment}/edit', [EquipmentController::class, 'edit'])->name('edit')->whereNumber('equipment');
+        Route::put('/{equipment}', [EquipmentController::class, 'update'])->name('update')->whereNumber('equipment');
+        Route::patch('/{equipment}', [EquipmentController::class, 'update'])->name('patch')->whereNumber('equipment');
+        Route::delete('/{equipment}', [EquipmentController::class, 'destroy'])->name('destroy')->whereNumber('equipment');
+    });
 
     // ── Billing System (Semua Role: Tenant & Utilities) ──
     Route::prefix('billing')->name('billing.')->group(function () {

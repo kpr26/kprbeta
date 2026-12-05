@@ -118,6 +118,10 @@
             $isBillingGroupActive = request()->routeIs('billing.*');
             $isManualAdminGroupActive = request()->routeIs('logsheet.manual.*', 'logsheet.bulk.*', 'public-area.manual.*', 'public-area.bulk.*');
             $isDailyLogGroupActive = request()->routeIs('daily-log.*');
+            $isEquipmentGroupActive = request()->routeIs('equipment.*');
+            $activeEquipmentCategory = request()->routeIs('equipment.category')
+                ? \App\Models\Equipment::resolveCategoryKey((string) request()->route('kategori'))
+                : (request()->routeIs('equipment.show', 'equipment.edit') ? ($equipment->kategori ?? null) : null);
         @endphp
 
         <nav class="sidebar-nav sidebar-nav--no-anim" id="sidebarNav">
@@ -331,6 +335,40 @@
                     </div>
                 </div>
             </div>
+
+            @if($authUser->canViewEquipment())
+            {{-- Group 6: Master Equipment Data --}}
+            <div class="nav-group {{ $isEquipmentGroupActive ? 'nav-group--active is-open' : '' }}" data-group="equipment">
+                <button type="button" class="nav-group-toggle" aria-expanded="{{ $isEquipmentGroupActive ? 'true' : 'false' }}" aria-controls="navGroupEquipment">
+                    <span class="nav-group-label">Master Equipment Data</span>
+                    <svg class="nav-group-chevron" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clip-rule="evenodd"/>
+                    </svg>
+                </button>
+                <div class="nav-group-panel" id="navGroupEquipment">
+                    <div class="nav-group-items">
+                        <a href="{{ route('equipment.index') }}" class="nav-item {{ request()->routeIs('equipment.index') ? 'nav-item--active' : '' }}">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" style="color:var(--accent-light);"><path fill-rule="evenodd" d="M2 4.75A.75.75 0 0 1 2.75 4h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 4.75Zm0 10.5a.75.75 0 0 1 .75-.75h14.5a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1-.75-.75ZM2 10a.75.75 0 0 1 .75-.75h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 10Z" clip-rule="evenodd"/></svg>
+                            Semua Equipment
+                        </a>
+
+                        @if($authUser->canInputEquipment())
+                        <a href="{{ route('equipment.create') }}" class="nav-item {{ request()->routeIs('equipment.create') ? 'nav-item--active' : '' }}">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" style="color:var(--success);"><path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z"/></svg>
+                            + Input Equipment
+                        </a>
+                        @endif
+
+                        @foreach(\App\Models\Equipment::categories() as $catKey => $catMeta)
+                        <a href="{{ route('equipment.category', $catKey) }}" class="nav-item nav-item--nested {{ $activeEquipmentCategory === $catKey && !request()->routeIs('equipment.index', 'equipment.create') ? 'nav-item--active' : '' }}">
+                            <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:{{ $catMeta['color'] }}; flex-shrink:0; box-shadow:0 0 6px {{ $catMeta['color'] }}80;"></span>
+                            {{ $catMeta['label'] }}
+                        </a>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+            @endif
 
             @if($authUser->isSuperAdmin())
             <div class="sidebar-divider"></div>

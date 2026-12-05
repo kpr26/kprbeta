@@ -146,6 +146,31 @@ class User extends Authenticatable
     }
 
     /**
+     * Role SPV ke atas (Engineering Supervisor, General Manager, Super Admin)
+     * yang berwenang penuh melihat, menginput, mengedit, dan menghapus Master Equipment Data.
+     */
+    public function canManageEquipment(): bool
+    {
+        return $this->isSuperAdmin() || $this->isSupervisor() || $this->isGm();
+    }
+
+    /**
+     * Role yang diizinkan membuka & melihat Master Equipment Data (SPV ke atas dan Teknisi).
+     */
+    public function canViewEquipment(): bool
+    {
+        return $this->canManageEquipment() || $this->role === 'teknisi';
+    }
+
+    /**
+     * Role yang diizinkan menginput data equipment baru (SPV ke atas dan Teknisi).
+     */
+    public function canInputEquipment(): bool
+    {
+        return $this->canManageEquipment() || $this->role === 'teknisi';
+    }
+
+    /**
      * The attributes that should be hidden for serialization.
      *
      * @var list<string>

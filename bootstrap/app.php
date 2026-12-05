@@ -29,5 +29,8 @@ return Application::configure(basePath: dirname(__DIR__))
             if ($request->is('daily-log/*')) {
                 return redirect()->route('daily-log.index')->with('warning', 'Data Daily Log Book tidak ditemukan atau telah dihapus sebelumnya.');
             }
+            if ($request->is('equipment/*') && auth()->check() && auth()->user()->canViewEquipment()) {
+                return redirect()->route('equipment.index')->with('warning', 'Data Equipment tidak ditemukan atau telah dihapus sebelumnya.');
+            }
         });
     })->create();
