@@ -202,7 +202,8 @@ class PublicAreaTrafoReading extends Model
      */
     public function scopeForInterval($query, string $startDate, string $endDate)
     {
-        return $query->whereBetween('tanggal', [$startDate, $endDate]);
+        return $query->whereDate('tanggal', '>=', $startDate)
+                     ->whereDate('tanggal', '<=', $endDate);
     }
 
     /**

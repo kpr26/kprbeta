@@ -343,4 +343,87 @@ class PublicAreaTrafoTest extends TestCase
         $res = $this->actingAs($this->teknisi)->get(route('public-area.manual.trafo'));
         $res->assertStatus(403);
     }
+
+    public function test_separated_trafo_a_and_trafo_b_charts_include_room_temperature()
+    {
+        $day1 = Carbon::today()->subDays(1);
+        $day2 = Carbon::today();
+
+        PublicAreaTrafoReading::create([
+            'tanggal'            => $day1->toDateString(),
+            'user_id'            => $this->teknisi->id,
+            'trafo_a_suhu_ch1'   => 70.0,
+            'trafo_a_suhu_ch2'   => 72.5,
+            'trafo_a_suhu_ch3'   => 71.0,
+            'trafo_a_status'     => 'Aktif',
+            'trafo_a_noise'      => 'Normal',
+            'trafo_a_vrt_status' => 'Normal',
+            'trafo_a_vrt_mode'   => 'Auto',
+            'trafo_b_suhu_ch1'   => 27.0,
+            'trafo_b_suhu_ch2'   => 28.0,
+            'trafo_b_suhu_ch3'   => 26.5,
+            'trafo_b_status'     => 'Non aktif',
+            'trafo_b_noise'      => 'Normal',
+            'trafo_b_vrt_status' => 'Normal',
+            'trafo_b_vrt_mode'   => 'Auto',
+            'ac_status'          => 'On',
+            'ac_mode'            => 'Cool',
+            'ac_unit_beroperasi' => 2,
+            'ac_set_point_suhu'  => 20.0,
+            'ac_suhu_ruangan'    => 24.5,
+        ]);
+
+        PublicAreaTrafoReading::create([
+            'tanggal'            => $day2->toDateString(),
+            'user_id'            => $this->teknisi->id,
+            'trafo_a_suhu_ch1'   => 18.5,
+            'trafo_a_suhu_ch2'   => 19.0,
+            'trafo_a_suhu_ch3'   => 18.0,
+            'trafo_a_status'     => 'Non aktif',
+            'trafo_a_noise'      => 'Normal',
+            'trafo_a_vrt_status' => 'Normal',
+            'trafo_a_vrt_mode'   => 'Auto',
+            'trafo_b_suhu_ch1'   => 73.0,
+            'trafo_b_suhu_ch2'   => 74.0,
+            'trafo_b_suhu_ch3'   => 72.5,
+            'trafo_b_status'     => 'Aktif',
+            'trafo_b_noise'      => 'Normal',
+            'trafo_b_vrt_status' => 'Normal',
+            'trafo_b_vrt_mode'   => 'Auto',
+            'ac_status'          => 'On',
+            'ac_mode'            => 'Cool',
+            'ac_unit_beroperasi' => 2,
+            'ac_set_point_suhu'  => 20.0,
+            'ac_suhu_ruangan'    => 25.0,
+        ]);
+
+        $params = [
+            'start_date' => $day1->toDateString(),
+            'end_date'   => $day2->toDateString(),
+        ];
+
+        $resIndex = $this->actingAs($this->teknisi)->get(route('public-area.trafo.index', $params));
+        $resIndex->assertOk();
+        $resIndex->assertSee('chart-trafo-a');
+        $resIndex->assertSee('chart-trafo-b');
+        $resIndex->assertDontSee('chart-trafo-temps');
+        $resIndex->assertSee('Tren Suhu Trafo A');
+        $resIndex->assertSee('Tren Suhu Trafo B');
+        $resIndex->assertSee('Suhu Ruangan AC (°C)');
+        $resIndex->assertViewHas('chartDetail', function ($detail) {
+            return $detail['trafoA'] === [72.5, 19.0]
+                && $detail['trafoB'] === [28.0, 74.0]
+                && $detail['suhuRuang'] === [24.5, 25.0]
+                && $detail['trafoACh2'] === [72.5, 19.0]
+                && $detail['trafoBCh2'] === [28.0, 74.0];
+        });
+
+        $resPdf = $this->actingAs($this->spv)->get(route('public-area.trafo.pdf', $params));
+        $resPdf->assertOk();
+        $resPdf->assertSee('pdfTrafoAChart');
+        $resPdf->assertSee('pdfTrafoBChart');
+        $resPdf->assertSee('Tren Suhu Trafo A');
+        $resPdf->assertSee('Tren Suhu Trafo B');
+        $resPdf->assertSee('Suhu Ruang AC (°C)');
+    }
 }

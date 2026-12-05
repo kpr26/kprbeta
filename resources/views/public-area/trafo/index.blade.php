@@ -27,6 +27,17 @@
     .badge-fanon { background: rgba(234, 179, 8, 0.18); color: #eab308; border: 1px solid rgba(234, 179, 8, 0.4); font-weight: 700; }
     .badge-fanoff { background: rgba(16, 185, 129, 0.18); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.4); }
     .badge-norm { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .trafo-mode-btn {
+        background: transparent;
+        color: var(--text-secondary);
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .trafo-mode-btn.is-active {
+        background: #ef4444;
+        color: #ffffff !important;
+        box-shadow: 0 2px 6px rgba(239, 68, 68, 0.35);
+    }
 </style>
 
 <section class="panel" style="max-width:1300px; margin:0 auto;">
@@ -248,17 +259,86 @@
     </div>
 
     {{-- ══════════════════════════════════════════════════════════════════════ --}}
-    {{-- GRAFIK TREN SUHU                                                       --}}
+    {{-- GRAFIK TREN SUHU TERPISAH (TRAFO A & TRAFO B VS SUHU RUANGAN AC)       --}}
     {{-- ══════════════════════════════════════════════════════════════════════ --}}
-    @if(count($chartLabels) > 1)
+    @if(count($chartLabels) > 0)
         <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:12px; padding:18px 20px; margin-bottom:24px; box-shadow:var(--shadow-sm);">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
-                <h3 style="margin:0; font-size:1.05rem; font-weight:700;">Grafik Tren Suhu Maksimum Trafo &amp; Ruangan (°C)</h3>
-                <div style="font-size:0.75rem; color:var(--text-muted);">
-                    Garis referensi batas: <b>Fan On 90°C</b> · <b>Alarm 120°C</b> · <b>Trip 135°C</b>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:16px; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <h3 style="margin:0; font-size:1.06rem; font-weight:700; display:flex; align-items:center; gap:8px;">
+                        <span>📈</span> Grafik Tren Suhu Trafo A &amp; Trafo B vs Suhu Ruangan (°C)
+                    </h3>
+                    <p style="margin:4px 0 0; font-size:0.78rem; color:var(--text-secondary);">
+                        Grafik Trafo A dan Trafo B dipisahkan agar lebih mudah dianalisis; setiap grafik tetap menampilkan <b>Suhu Ruangan AC tercatat (°C)</b>.
+                    </p>
+                </div>
+
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <div style="display:inline-flex; background:var(--bg-card-subtle); border:1px solid var(--border); border-radius:8px; padding:2px;" role="group" aria-label="Mode Tampilan Grafik Trafo">
+                        <button type="button" class="btn btn-sm trafo-mode-btn is-active" data-chart-mode="max" style="font-size:0.74rem; padding:4px 10px; border-radius:6px; border:none; font-weight:700;">
+                            Suhu Max + Ruang
+                        </button>
+                        <button type="button" class="btn btn-sm trafo-mode-btn" data-chart-mode="channels" style="font-size:0.74rem; padding:4px 10px; border-radius:6px; border:none; font-weight:600;">
+                            Detail Ch 1-3 + Ruang
+                        </button>
+                    </div>
+                    <span style="font-size:0.73rem; color:var(--text-muted);">
+                        Batas: <b style="color:#eab308;">Fan On 90°C</b> · <b style="color:#f97316;">Alarm 120°C</b> · <b style="color:#ef4444;">Trip 135°C</b>
+                    </span>
                 </div>
             </div>
-            <div id="chart-trafo-temps" style="min-height:300px;"></div>
+
+            @if(count($chartLabels) === 1)
+                <div style="font-size:0.75rem; color:var(--text-muted); background:var(--bg-card-subtle); border:1px dashed var(--border); border-radius:8px; padding:8px 12px; margin-bottom:14px;">
+                    ℹ️ Saat ini terdapat 1 hari data pada interval terpilih. Garis tren kontinu akan terbentuk otomatis saat tersedia minimal 2 hari pencatatan.
+                </div>
+            @endif
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap:18px;">
+                {{-- GRAFIK 1: TRAFO A & SUHU RUANGAN AC --}}
+                <div class="kpr-chart-card" style="background:var(--bg-card-subtle); border:1px solid var(--border); border-radius:12px; padding:16px; display:flex; flex-direction:column;">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; margin-bottom:10px; padding-bottom:10px; border-bottom:1px solid var(--border);">
+                        <div style="display:flex; align-items:center; gap:9px;">
+                            <span style="display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:7px; background:rgba(239,68,68,0.16); color:#ef4444; font-size:0.85rem; font-weight:800;">A</span>
+                            <div>
+                                <strong style="font-size:0.94rem; color:var(--text-primary); display:block; line-height:1.2;">Tren Suhu Trafo A &amp; Ruang AC (°C)</strong>
+                                <span style="font-size:0.72rem; color:var(--text-muted);">Monitoring suhu Trafo A terhadap suhu ruangan AC</span>
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                            <span class="badge" style="background:rgba(239,68,68,0.14); color:#ef4444; border:1px solid rgba(239,68,68,0.3); font-size:0.72rem; font-weight:700;">
+                                Avg: {{ $n($stats['avg_suhu_a'], 1) }}°C
+                            </span>
+                            <span class="badge" style="background:rgba(56,189,248,0.14); color:#38bdf8; border:1px solid rgba(56,189,248,0.3); font-size:0.72rem; font-weight:700;">
+                                Ruang: {{ $n($stats['avg_suhu_ruang'], 1) }}°C
+                            </span>
+                        </div>
+                    </div>
+                    <div id="chart-trafo-a" style="min-height:290px;"></div>
+                </div>
+
+                {{-- GRAFIK 2: TRAFO B & SUHU RUANGAN AC --}}
+                <div class="kpr-chart-card" style="background:var(--bg-card-subtle); border:1px solid var(--border); border-radius:12px; padding:16px; display:flex; flex-direction:column;">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; margin-bottom:10px; padding-bottom:10px; border-bottom:1px solid var(--border);">
+                        <div style="display:flex; align-items:center; gap:9px;">
+                            <span style="display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:7px; background:rgba(249,115,22,0.16); color:#f97316; font-size:0.85rem; font-weight:800;">B</span>
+                            <div>
+                                <strong style="font-size:0.94rem; color:var(--text-primary); display:block; line-height:1.2;">Tren Suhu Trafo B &amp; Ruang AC (°C)</strong>
+                                <span style="font-size:0.72rem; color:var(--text-muted);">Monitoring suhu Trafo B terhadap suhu ruangan AC</span>
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                            <span class="badge" style="background:rgba(249,115,22,0.14); color:#f97316; border:1px solid rgba(249,115,22,0.3); font-size:0.72rem; font-weight:700;">
+                                Avg: {{ $n($stats['avg_suhu_b'], 1) }}°C
+                            </span>
+                            <span class="badge" style="background:rgba(56,189,248,0.14); color:#38bdf8; border:1px solid rgba(56,189,248,0.3); font-size:0.72rem; font-weight:700;">
+                                Ruang: {{ $n($stats['avg_suhu_ruang'], 1) }}°C
+                            </span>
+                        </div>
+                    </div>
+                    <div id="chart-trafo-b" style="min-height:290px;"></div>
+                </div>
+            </div>
         </div>
     @endif
 
@@ -530,97 +610,281 @@
 </section>
 
 {{-- Script Chart & Bulk Actions --}}
-@if(count($chartLabels) > 1)
+@if(count($chartLabels) > 0)
+    @php
+        $chartPayload = $chartDetail ?? [
+            'labels'       => $chartLabels ?? [],
+            'trafoA'       => $chartTrafoA ?? [],
+            'trafoB'       => $chartTrafoB ?? [],
+            'suhuRuang'    => $chartSuhuRuang ?? [],
+            'trafoACh1'    => [],
+            'trafoACh2'    => [],
+            'trafoACh3'    => [],
+            'trafoBCh1'    => [],
+            'trafoBCh2'    => [],
+            'trafoBCh3'    => [],
+            'trafoAStatus' => [],
+            'trafoBStatus' => [],
+            'acSetPoint'   => [],
+        ];
+    @endphp
     <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            const chartOptions = {
-                chart: {
-                    type: 'line',
-                    height: 320,
-                    toolbar: { show: false },
-                    animations: { enabled: true },
-                    background: 'transparent'
+            const payload = @json($chartPayload);
+            if (!payload || !payload.labels || payload.labels.length === 0) return;
+
+            const fmtTemp = (v) => (v !== null && v !== undefined && !isNaN(v))
+                ? Number(v).toFixed(1).replace('.', ',') + ' °C'
+                : '—';
+
+            function getThemeColors() {
+                const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+                return {
+                    tooltipTheme: isLight ? 'light' : 'dark',
+                    textColor: isLight ? '#334155' : '#cbd5e1',
+                    tickColor: isLight ? '#64748b' : '#94a3b8',
+                    gridColor: isLight ? 'rgba(15,23,42,0.08)' : 'rgba(148,163,184,0.12)',
+                };
+            }
+
+            const UNIT_META = {
+                a: {
+                    label: 'Trafo A',
+                    maxKey: 'trafoA',
+                    chKeys: ['trafoACh1', 'trafoACh2', 'trafoACh3'],
+                    statusKey: 'trafoAStatus',
+                    maxColor: '#ef4444',
+                    chColors: ['#ef4444', '#f59e0b', '#ec4899', '#38bdf8'],
                 },
-                series: [
-                    {
-                        name: 'Trafo A Max (°C)',
-                        data: {!! json_encode($chartTrafoA) !!}
-                    },
-                    {
-                        name: 'Trafo B Max (°C)',
-                        data: {!! json_encode($chartTrafoB) !!}
-                    },
-                    {
-                        name: 'Suhu Ruangan AC (°C)',
-                        data: {!! json_encode($chartSuhuRuang) !!}
-                    }
-                ],
-                xaxis: {
-                    categories: {!! json_encode($chartLabels) !!},
-                    labels: { style: { colors: 'var(--text-muted)', fontSize: '11px' } }
-                },
-                yaxis: {
-                    labels: {
-                        formatter: function (v) { return v ? v.toFixed(0) + '°C' : ''; },
-                        style: { colors: 'var(--text-muted)', fontSize: '11px' }
-                    }
-                },
-                colors: ['#ef4444', '#f97316', '#38bdf8'],
-                stroke: { width: [3, 3, 2], curve: 'smooth' },
-                markers: { size: 4 },
-                annotations: {
-                    yaxis: [
-                        {
-                            y: 90,
-                            borderColor: '#eab308',
-                            borderWidth: 1.5,
-                            strokeDashArray: 4,
-                            label: {
-                                text: 'Fan On (90°C)',
-                                style: { color: '#fff', background: '#eab308', fontSize: '10px' }
-                            }
-                        },
-                        {
-                            y: 120,
-                            borderColor: '#f97316',
-                            borderWidth: 1.5,
-                            strokeDashArray: 4,
-                            label: {
-                                text: 'Alarm (120°C)',
-                                style: { color: '#fff', background: '#f97316', fontSize: '10px' }
-                            }
-                        },
-                        {
-                            y: 135,
-                            borderColor: '#ef4444',
-                            borderWidth: 1.5,
-                            strokeDashArray: 4,
-                            label: {
-                                text: 'Trip (135°C)',
-                                style: { color: '#fff', background: '#ef4444', fontSize: '10px' }
-                            }
-                        }
-                    ]
-                },
-                tooltip: {
-                    theme: 'dark',
-                    y: {
-                        formatter: function (v) { return v !== null ? v.toFixed(1) + ' °C' : '—'; }
-                    }
-                },
-                legend: {
-                    position: 'top',
-                    horizontalAlign: 'right',
-                    labels: { colors: 'var(--text-secondary)' }
+                b: {
+                    label: 'Trafo B',
+                    maxKey: 'trafoB',
+                    chKeys: ['trafoBCh1', 'trafoBCh2', 'trafoBCh3'],
+                    statusKey: 'trafoBStatus',
+                    maxColor: '#f97316',
+                    chColors: ['#f97316', '#eab308', '#a855f7', '#38bdf8'],
                 }
             };
 
-            const chartEl = document.querySelector('#chart-trafo-temps');
-            if (chartEl) {
-                const chart = new ApexCharts(chartEl, chartOptions);
-                chart.render();
+            const ROOM_COLOR = '#38bdf8';
+            const THRESHOLD_ANNOTATIONS = [
+                {
+                    y: 90,
+                    borderColor: '#eab308',
+                    borderWidth: 1.5,
+                    strokeDashArray: 4,
+                    label: {
+                        text: 'Fan On (90°C)',
+                        style: { color: '#fff', background: '#eab308', fontSize: '10px' }
+                    }
+                },
+                {
+                    y: 120,
+                    borderColor: '#f97316',
+                    borderWidth: 1.5,
+                    strokeDashArray: 4,
+                    label: {
+                        text: 'Alarm (120°C)',
+                        style: { color: '#fff', background: '#f97316', fontSize: '10px' }
+                    }
+                },
+                {
+                    y: 135,
+                    borderColor: '#ef4444',
+                    borderWidth: 1.5,
+                    strokeDashArray: 4,
+                    label: {
+                        text: 'Trip (135°C)',
+                        style: { color: '#fff', background: '#ef4444', fontSize: '10px' }
+                    }
+                }
+            ];
+
+            let currentMode = 'max';
+
+            function getUnitDatasets(unitKey, mode) {
+                const meta = UNIT_META[unitKey];
+                const isSingle = payload.labels.length === 1;
+
+                if (mode === 'channels') {
+                    return {
+                        series: [
+                            { name: meta.label + ' Ch 1 (°C)', data: payload[meta.chKeys[0]] || [] },
+                            { name: meta.label + ' Ch 2 (°C)', data: payload[meta.chKeys[1]] || [] },
+                            { name: meta.label + ' Ch 3 (°C)', data: payload[meta.chKeys[2]] || [] },
+                            { name: 'Suhu Ruangan AC (°C)', data: payload.suhuRuang || [] },
+                        ],
+                        colors: meta.chColors,
+                        strokeWidth: [2, 2, 2, 2.5],
+                        dashArray: [0, 0, 0, 5],
+                        markerSize: isSingle ? [5, 5, 5, 5] : [3, 3, 3, 3.5],
+                    };
+                }
+
+                return {
+                    series: [
+                        { name: meta.label + ' Max (°C)', data: payload[meta.maxKey] || [] },
+                        { name: 'Suhu Ruangan AC (°C)', data: payload.suhuRuang || [] },
+                    ],
+                    colors: [meta.maxColor, ROOM_COLOR],
+                    strokeWidth: [3, 2.5],
+                    dashArray: [0, 5],
+                    markerSize: isSingle ? [6, 5] : [4, 4],
+                };
             }
+
+            function buildTrafoChartConfig(unitKey, mode) {
+                const th = getThemeColors();
+                const meta = UNIT_META[unitKey];
+                const ds = getUnitDatasets(unitKey, mode);
+
+                return {
+                    chart: {
+                        type: 'line',
+                        height: 290,
+                        toolbar: { show: false },
+                        animations: { enabled: true },
+                        background: 'transparent',
+                    },
+                    series: ds.series,
+                    xaxis: {
+                        categories: payload.labels,
+                        labels: { style: { colors: th.tickColor, fontSize: '11px' } },
+                        axisBorder: { color: th.gridColor },
+                        axisTicks: { color: th.gridColor },
+                    },
+                    yaxis: {
+                        labels: {
+                            formatter: function (v) {
+                                return (v !== null && v !== undefined && !isNaN(v)) ? Number(v).toFixed(0) + '°C' : '';
+                            },
+                            style: { colors: th.tickColor, fontSize: '11px' },
+                        },
+                    },
+                    grid: {
+                        borderColor: th.gridColor,
+                        strokeDashArray: 3,
+                    },
+                    colors: ds.colors,
+                    stroke: {
+                        width: ds.strokeWidth,
+                        dashArray: ds.dashArray,
+                        curve: 'smooth',
+                    },
+                    markers: {
+                        size: ds.markerSize,
+                        hover: { sizeOffset: 2 },
+                    },
+                    annotations: {
+                        yaxis: THRESHOLD_ANNOTATIONS,
+                    },
+                    tooltip: {
+                        shared: true,
+                        intersect: false,
+                        theme: th.tooltipTheme,
+                        x: {
+                            formatter: function (val, { dataPointIndex }) {
+                                const label = (payload.labels && payload.labels[dataPointIndex]) || val;
+                                const statuses = payload[meta.statusKey] || [];
+                                const setPoints = payload.acSetPoint || [];
+                                const parts = [label];
+                                if (statuses[dataPointIndex]) parts.push(meta.label + ': ' + statuses[dataPointIndex]);
+                                if (setPoints[dataPointIndex] !== null && setPoints[dataPointIndex] !== undefined) {
+                                    parts.push('Set AC: ' + fmtTemp(setPoints[dataPointIndex]));
+                                }
+                                return parts.join(' • ');
+                            }
+                        },
+                        y: {
+                            formatter: function (v, { seriesIndex, dataPointIndex }) {
+                                const formatted = fmtTemp(v);
+                                if (currentMode === 'max' && seriesIndex === 0 && v !== null && v !== undefined) {
+                                    const c1 = (payload[meta.chKeys[0]] || [])[dataPointIndex];
+                                    const c2 = (payload[meta.chKeys[1]] || [])[dataPointIndex];
+                                    const c3 = (payload[meta.chKeys[2]] || [])[dataPointIndex];
+                                    if (c1 !== undefined && c2 !== undefined && c3 !== undefined) {
+                                        return `${formatted} (Ch1:${Number(c1).toFixed(1)} | Ch2:${Number(c2).toFixed(1)} | Ch3:${Number(c3).toFixed(1)})`;
+                                    }
+                                }
+                                return formatted;
+                            }
+                        },
+                    },
+                    legend: {
+                        position: 'top',
+                        horizontalAlign: 'left',
+                        labels: { colors: th.textColor },
+                    },
+                };
+            }
+
+            const charts = {};
+            const elA = document.querySelector('#chart-trafo-a');
+            const elB = document.querySelector('#chart-trafo-b');
+
+            if (elA) {
+                charts.a = new ApexCharts(elA, buildTrafoChartConfig('a', currentMode));
+                charts.a.render();
+            }
+            if (elB) {
+                charts.b = new ApexCharts(elB, buildTrafoChartConfig('b', currentMode));
+                charts.b.render();
+            }
+
+            // Toggle antara tampilan Suhu Max + Ruang vs Detail Ch 1-3 + Ruang
+            document.querySelectorAll('.trafo-mode-btn').forEach(btn => {
+                btn.addEventListener('click', function () {
+                    const nextMode = this.getAttribute('data-chart-mode');
+                    if (!nextMode || nextMode === currentMode) return;
+                    currentMode = nextMode;
+
+                    document.querySelectorAll('.trafo-mode-btn').forEach(b => {
+                        const active = b.getAttribute('data-chart-mode') === currentMode;
+                        b.classList.toggle('is-active', active);
+                        b.style.fontWeight = active ? '700' : '600';
+                    });
+
+                    ['a', 'b'].forEach(unitKey => {
+                        if (!charts[unitKey]) return;
+                        const ds = getUnitDatasets(unitKey, currentMode);
+                        charts[unitKey].updateOptions({
+                            series: ds.series,
+                            colors: ds.colors,
+                            stroke: {
+                                width: ds.strokeWidth,
+                                dashArray: ds.dashArray,
+                                curve: 'smooth',
+                            },
+                            markers: {
+                                size: ds.markerSize,
+                                hover: { sizeOffset: 2 },
+                            },
+                        });
+                    });
+                });
+            });
+
+            // Sinkronisasi Tema Terang / Gelap secara Real-time
+            window.addEventListener('kpr-theme-changed', function () {
+                const next = getThemeColors();
+                Object.values(charts).forEach(chart => {
+                    if (!chart) return;
+                    chart.updateOptions({
+                        xaxis: {
+                            labels: { style: { colors: next.tickColor, fontSize: '11px' } },
+                            axisBorder: { color: next.gridColor },
+                            axisTicks: { color: next.gridColor },
+                        },
+                        yaxis: {
+                            labels: { style: { colors: next.tickColor, fontSize: '11px' } },
+                        },
+                        grid: { borderColor: next.gridColor },
+                        legend: { labels: { colors: next.textColor } },
+                        tooltip: { theme: next.tooltipTheme },
+                    });
+                });
+            });
         });
     </script>
 @endif

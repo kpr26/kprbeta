@@ -148,62 +148,80 @@
         </div>
     </div>
 
-    {{-- Chart --}}
-    @if(count($chartLabels) > 1)
-        <div class="chart-container">
-            <canvas id="pdfTrafoChart" style="max-height:160px; width:100%;"></canvas>
+    {{-- Chart Terpisah Trafo A & Trafo B vs Suhu Ruang AC --}}
+    @if(count($chartLabels) > 0)
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
+            <div class="chart-container" style="margin:0; padding:8px 10px;">
+                <div style="font-size:8pt; font-weight:700; color:#b91c1c; margin-bottom:4px;">1. Tren Suhu Trafo A &amp; Suhu Ruang AC (°C)</div>
+                <div style="height:145px; width:100%;">
+                    <canvas id="pdfTrafoAChart"></canvas>
+                </div>
+            </div>
+            <div class="chart-container" style="margin:0; padding:8px 10px;">
+                <div style="font-size:8pt; font-weight:700; color:#c2410c; margin-bottom:4px;">2. Tren Suhu Trafo B &amp; Suhu Ruang AC (°C)</div>
+                <div style="height:145px; width:100%;">
+                    <canvas id="pdfTrafoBChart"></canvas>
+                </div>
+            </div>
         </div>
         <script>
-            const ctx = document.getElementById('pdfTrafoChart');
-            new Chart(ctx, {
-                type: 'line',
-                data: {
-                    labels: {!! json_encode($chartLabels) !!},
-                    datasets: [
-                        {
-                            label: 'Trafo A Max (°C)',
-                            data: {!! json_encode($chartA) !!},
-                            borderColor: '#ef4444',
-                            backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                            borderWidth: 2,
-                            tension: 0.2
+            (function () {
+                const labels = {!! json_encode($chartLabels) !!};
+                const dataRuang = {!! json_encode($chartRuang) !!};
+
+                function makeTrafoPdfChart(canvasId, unitLabel, unitData, unitColor, unitBg) {
+                    const el = document.getElementById(canvasId);
+                    if (!el || !labels.length) return null;
+
+                    return new Chart(el, {
+                        type: 'line',
+                        data: {
+                            labels: labels,
+                            datasets: [
+                                {
+                                    label: unitLabel,
+                                    data: unitData,
+                                    borderColor: unitColor,
+                                    backgroundColor: unitBg,
+                                    borderWidth: 2,
+                                    tension: 0.2,
+                                    pointRadius: labels.length > 35 ? 0 : 2.5
+                                },
+                                {
+                                    label: 'Suhu Ruang AC (°C)',
+                                    data: dataRuang,
+                                    borderColor: '#0284c7',
+                                    backgroundColor: 'rgba(2, 132, 199, 0.1)',
+                                    borderWidth: 1.8,
+                                    borderDash: [4, 4],
+                                    tension: 0.2,
+                                    pointRadius: labels.length > 35 ? 0 : 2.5
+                                }
+                            ]
                         },
-                        {
-                            label: 'Trafo B Max (°C)',
-                            data: {!! json_encode($chartB) !!},
-                            borderColor: '#f97316',
-                            backgroundColor: 'rgba(249, 115, 22, 0.1)',
-                            borderWidth: 2,
-                            tension: 0.2
-                        },
-                        {
-                            label: 'Suhu Ruang AC (°C)',
-                            data: {!! json_encode($chartRuang) !!},
-                            borderColor: '#0284c7',
-                            backgroundColor: 'rgba(2, 132, 199, 0.1)',
-                            borderWidth: 1.5,
-                            borderDash: [4, 4],
-                            tension: 0.2
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            animation: false,
+                            plugins: {
+                                legend: { position: 'top', labels: { boxWidth: 12, font: { size: 8 } } }
+                            },
+                            scales: {
+                                y: {
+                                    ticks: { font: { size: 7.5 } },
+                                    title: { display: true, text: 'Suhu (°C)', font: { size: 7.5 } }
+                                },
+                                x: {
+                                    ticks: { font: { size: 7.5 } }
+                                }
+                            }
                         }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { position: 'top', labels: { boxWidth: 12, font: { size: 9 } } }
-                    },
-                    scales: {
-                        y: {
-                            ticks: { font: { size: 8 } },
-                            title: { display: true, text: 'Suhu (°C)', font: { size: 8 } }
-                        },
-                        x: {
-                            ticks: { font: { size: 8 } }
-                        }
-                    }
+                    });
                 }
-            });
+
+                makeTrafoPdfChart('pdfTrafoAChart', 'Trafo A Max (°C)', {!! json_encode($chartA) !!}, '#ef4444', 'rgba(239, 68, 68, 0.1)');
+                makeTrafoPdfChart('pdfTrafoBChart', 'Trafo B Max (°C)', {!! json_encode($chartB) !!}, '#f97316', 'rgba(249, 115, 22, 0.1)');
+            })();
         </script>
     @endif
 

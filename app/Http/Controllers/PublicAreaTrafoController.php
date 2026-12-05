@@ -105,10 +105,19 @@ class PublicAreaTrafoController extends Controller
 
         // Hitung Metrik Statistik & Threshold Alert
         $ascRows = $rows->sortBy('tanggal')->values();
-        $chartLabels   = [];
-        $chartTrafoA   = [];
-        $chartTrafoB   = [];
-        $chartSuhuRuang = [];
+        $chartLabels      = [];
+        $chartTrafoA      = [];
+        $chartTrafoB      = [];
+        $chartSuhuRuang   = [];
+        $chartTrafoACh1   = [];
+        $chartTrafoACh2   = [];
+        $chartTrafoACh3   = [];
+        $chartTrafoBCh1   = [];
+        $chartTrafoBCh2   = [];
+        $chartTrafoBCh3   = [];
+        $chartTrafoAStat  = [];
+        $chartTrafoBStat  = [];
+        $chartAcSetPoint  = [];
 
         $allTempsA = [];
         $allTempsB = [];
@@ -122,9 +131,18 @@ class PublicAreaTrafoController extends Controller
 
             $maxA = $r->maxSuhuTrafoA();
             $maxB = $r->maxSuhuTrafoB();
-            $chartTrafoA[]   = $maxA !== null ? round($maxA, 1) : null;
-            $chartTrafoB[]   = $maxB !== null ? round($maxB, 1) : null;
-            $chartSuhuRuang[] = $r->ac_suhu_ruangan !== null ? round($r->ac_suhu_ruangan, 1) : null;
+            $chartTrafoA[]     = $maxA !== null ? round($maxA, 1) : null;
+            $chartTrafoB[]     = $maxB !== null ? round($maxB, 1) : null;
+            $chartSuhuRuang[]  = $r->ac_suhu_ruangan !== null ? round($r->ac_suhu_ruangan, 1) : null;
+            $chartTrafoACh1[]  = $r->trafo_a_suhu_ch1 !== null ? round((float) $r->trafo_a_suhu_ch1, 1) : null;
+            $chartTrafoACh2[]  = $r->trafo_a_suhu_ch2 !== null ? round((float) $r->trafo_a_suhu_ch2, 1) : null;
+            $chartTrafoACh3[]  = $r->trafo_a_suhu_ch3 !== null ? round((float) $r->trafo_a_suhu_ch3, 1) : null;
+            $chartTrafoBCh1[]  = $r->trafo_b_suhu_ch1 !== null ? round((float) $r->trafo_b_suhu_ch1, 1) : null;
+            $chartTrafoBCh2[]  = $r->trafo_b_suhu_ch2 !== null ? round((float) $r->trafo_b_suhu_ch2, 1) : null;
+            $chartTrafoBCh3[]  = $r->trafo_b_suhu_ch3 !== null ? round((float) $r->trafo_b_suhu_ch3, 1) : null;
+            $chartTrafoAStat[] = $r->trafo_a_status;
+            $chartTrafoBStat[] = $r->trafo_b_status;
+            $chartAcSetPoint[] = $r->ac_set_point_suhu !== null ? round((float) $r->ac_set_point_suhu, 1) : null;
 
             if ($maxA !== null) $allTempsA[] = $maxA;
             if ($maxB !== null) $allTempsB[] = $maxB;
@@ -141,17 +159,47 @@ class PublicAreaTrafoController extends Controller
         }
 
         $avgSuhuA = count($allTempsA) ? round(array_sum($allTempsA) / count($allTempsA), 1) : null;
+        $maxSuhuA = count($allTempsA) ? round(max($allTempsA), 1) : null;
+        $minSuhuA = count($allTempsA) ? round(min($allTempsA), 1) : null;
+
         $avgSuhuB = count($allTempsB) ? round(array_sum($allTempsB) / count($allTempsB), 1) : null;
+        $maxSuhuB = count($allTempsB) ? round(max($allTempsB), 1) : null;
+        $minSuhuB = count($allTempsB) ? round(min($allTempsB), 1) : null;
+
         $avgSuhuRuang = count($allSuhuRuang) ? round(array_sum($allSuhuRuang) / count($allSuhuRuang), 1) : null;
+        $maxSuhuRuang = count($allSuhuRuang) ? round(max($allSuhuRuang), 1) : null;
+        $minSuhuRuang = count($allSuhuRuang) ? round(min($allSuhuRuang), 1) : null;
 
         $stats = [
             'total_hari'     => $rows->count(),
             'avg_suhu_a'     => $avgSuhuA,
+            'max_suhu_a'     => $maxSuhuA,
+            'min_suhu_a'     => $minSuhuA,
             'avg_suhu_b'     => $avgSuhuB,
+            'max_suhu_b'     => $maxSuhuB,
+            'min_suhu_b'     => $minSuhuB,
             'avg_suhu_ruang' => $avgSuhuRuang,
+            'max_suhu_ruang' => $maxSuhuRuang,
+            'min_suhu_ruang' => $minSuhuRuang,
             'count_trip'     => $countTrip,
             'count_alarm'    => $countAlarm,
             'count_fan_on'   => $countFanOn,
+        ];
+
+        $chartDetail = [
+            'labels'       => $chartLabels,
+            'trafoA'       => $chartTrafoA,
+            'trafoB'       => $chartTrafoB,
+            'suhuRuang'    => $chartSuhuRuang,
+            'trafoACh1'    => $chartTrafoACh1,
+            'trafoACh2'    => $chartTrafoACh2,
+            'trafoACh3'    => $chartTrafoACh3,
+            'trafoBCh1'    => $chartTrafoBCh1,
+            'trafoBCh2'    => $chartTrafoBCh2,
+            'trafoBCh3'    => $chartTrafoBCh3,
+            'trafoAStatus' => $chartTrafoAStat,
+            'trafoBStatus' => $chartTrafoBStat,
+            'acSetPoint'   => $chartAcSetPoint,
         ];
 
         return view('public-area.trafo.index', compact(
@@ -163,6 +211,7 @@ class PublicAreaTrafoController extends Controller
             'chartTrafoA',
             'chartTrafoB',
             'chartSuhuRuang',
+            'chartDetail',
             'startDate',
             'endDate',
             'preset',
