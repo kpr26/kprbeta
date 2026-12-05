@@ -1,5 +1,5 @@
 /* KPR Beta PWA Service Worker */
-const CACHE_NAME = 'kprbeta-logsheet-v9';
+const CACHE_NAME = 'kprbeta-logsheet-v10';
 
 const STATIC_ASSETS = [
   '/',

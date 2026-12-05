@@ -81,104 +81,7 @@
                 </button>
 
                 <!-- Mobile Dropdown Menu -->
-                <div class="user-dropdown-menu" id="mobileUserMenu" role="menu">
-                    <div class="user-dropdown-header">
-                        <div class="user-dropdown-avatar">
-                            @if($authUser->avatar_url)
-                                <img src="{{ $authUser->avatar_url }}" alt="{{ $authUser->name }}">
-                            @else
-                                <span>{{ strtoupper(substr($authUser->name, 0, 1)) }}</span>
-                            @endif
-                        </div>
-                        <div class="user-dropdown-info">
-                            <div class="user-dropdown-name">{{ $authUser->name }}</div>
-                            <div class="user-dropdown-role">{{ $currentRoleLabel }} · {{ '@'.$authUser->username }}</div>
-                        </div>
-                    </div>
-
-                    <div class="user-dropdown-divider"></div>
-
-                    <a href="{{ route('profile.edit') }}" class="user-dropdown-item" role="menuitem">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-5.5-2.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM10 12a5.99 5.99 0 0 0-4.793 2.39A6.483 6.483 0 0 0 10 16.5a6.483 6.483 0 0 0 4.793-2.11A5.99 5.99 0 0 0 10 12Z" clip-rule="evenodd"/></svg>
-                        <span>Pengaturan Profil</span>
-                    </a>
-
-                    <div class="user-dropdown-divider"></div>
-                    <div style="padding:6px 16px 2px; font-size:0.68rem; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:0.04em;">Billing System</div>
-                    <a href="{{ route('billing.utilities.hub') }}" class="user-dropdown-item" role="menuitem">
-                        <span style="color:#38bdf8; font-size:1.05rem; line-height:1;">📊</span>
-                        <span>Utilities Hub</span>
-                    </a>
-                    <a href="{{ route('billing.quick-input') }}" class="user-dropdown-item" role="menuitem">
-                        <span style="color:var(--success); font-size:1.05rem; line-height:1;">⚡</span>
-                        <span>Input Cepat Meteran</span>
-                    </a>
-                    @if($authUser->canManageTenants())
-                    <a href="{{ route('billing.tenants.index') }}" class="user-dropdown-item" role="menuitem">
-                        <span style="color:var(--accent-light); font-size:1.05rem; line-height:1;">🏢</span>
-                        <span>Kelola Tenant</span>
-                    </a>
-                    @endif
-
-                    @if($isGm || $authUser->isSuperAdmin())
-                        <a href="{{ route('gm.monitoring') }}" class="user-dropdown-item" role="menuitem">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" style="color:#facc15;"><path d="M2 11a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-5Zm6-4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V7Zm6-3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V4Z"/></svg>
-                            <span>Executive Summary</span>
-                        </a>
-                    @endif
-
-                    @if($authUser->isSuperAdmin())
-                        <div class="user-dropdown-divider"></div>
-                        <a href="{{ route('admin.whatsapp.settings') }}" class="user-dropdown-item" role="menuitem">
-                            <span style="color:#22c55e; font-size:1.05rem; line-height:1;">📱</span>
-                            <span style="font-weight:600; color:var(--text-primary);">Pengaturan WhatsApp</span>
-                        </a>
-                        <div class="user-dropdown-divider"></div>
-                        <div style="padding:6px 16px 2px; font-size:0.68rem; font-weight:700; color:var(--warning); text-transform:uppercase; letter-spacing:0.04em;">Input Manual (Super Admin)</div>
-                        <a href="{{ route('logsheet.manual.listrik') }}" class="user-dropdown-item" role="menuitem">
-                            <span style="color:var(--warning); font-size:1.05rem; line-height:1;">⚡</span>
-                            <span>Input Manual Listrik</span>
-                        </a>
-                        <a href="{{ route('logsheet.manual.air') }}" class="user-dropdown-item" role="menuitem">
-                            <span style="color:var(--info); font-size:1.05rem; line-height:1;">💧</span>
-                            <span>Input Manual Air</span>
-                        </a>
-                        <a href="{{ route('logsheet.bulk.air') }}" class="user-dropdown-item" role="menuitem">
-                            <span style="color:#38bdf8; font-size:1.05rem; line-height:1;">📤</span>
-                            <span>Bulk Air Gedung (Excel)</span>
-                        </a>
-                        <a href="{{ route('public-area.manual.water') }}" class="user-dropdown-item" role="menuitem">
-                            <span style="color:var(--info); font-size:1.05rem; line-height:1;">💧</span>
-                            <span>Manual Water PA</span>
-                        </a>
-                        <a href="{{ route('public-area.bulk.water') }}" class="user-dropdown-item" role="menuitem">
-                            <span style="color:#34d399; font-size:1.05rem; line-height:1;">📤</span>
-                            <span>Bulk Water PA (Excel)</span>
-                        </a>
-                        <a href="{{ route('public-area.manual.lvsb') }}" class="user-dropdown-item" role="menuitem">
-                            <span style="color:var(--warning); font-size:1.05rem; line-height:1;">⚡</span>
-                            <span>Manual LVSB</span>
-                        </a>
-                        <a href="{{ route('public-area.manual.mvsb') }}" class="user-dropdown-item" role="menuitem">
-                            <span style="color:var(--purple); font-size:1.05rem; line-height:1;">⚡</span>
-                            <span>Manual MVSB 20kV</span>
-                        </a>
-                        <a href="{{ route('public-area.manual.trafo') }}" class="user-dropdown-item" role="menuitem">
-                            <span style="color:#ef4444; font-size:1.05rem; line-height:1;">⚡</span>
-                            <span>Manual Trafo</span>
-                        </a>
-                    @endif
-
-                    <div class="user-dropdown-divider"></div>
-
-                    <form method="POST" action="{{ route('logout') }}" onsubmit="return confirm('Apakah Anda yakin ingin keluar?')">
-                        @csrf
-                        <button type="submit" class="user-dropdown-item user-dropdown-item--danger" role="menuitem">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 4.25A2.25 2.25 0 0 1 5.25 2h5.5A2.25 2.25 0 0 1 13 4.25v2a.75.75 0 0 1-1.5 0v-2a.75.75 0 0 0-.75-.75h-5.5a.75.75 0 0 0-.75.75v11.5c0 .414.336.75.75.75h5.5a.75.75 0 0 0 .75-.75v-2a.75.75 0 0 1 1.5 0v2A2.25 2.25 0 0 1 10.75 18h-5.5A2.25 2.25 0 0 1 3 15.75V4.25Z" clip-rule="evenodd"/><path fill-rule="evenodd" d="M19 10a.75.75 0 0 0-.75-.75H8.704l1.048-1.08a.75.75 0 1 0-1.004-1.11l-2.5 2.567a.75.75 0 0 0 0 1.086l2.5 2.567a.75.75 0 1 0 1.004-1.11l-1.048-1.08h9.546A.75.75 0 0 0 19 10Z" clip-rule="evenodd"/></svg>
-                            <span>Keluar / Logout</span>
-                        </button>
-                    </form>
-                </div>
+                @include('layouts.partials.user-dropdown-menu', ['menuId' => 'mobileUserMenu'])
             </div>
         </div>
     </header>
@@ -535,104 +438,7 @@
                     </button>
 
                     <!-- Desktop Dropdown Menu -->
-                    <div class="user-dropdown-menu" id="desktopUserMenu" role="menu">
-                        <div class="user-dropdown-header">
-                            <div class="user-dropdown-avatar">
-                                @if($authUser->avatar_url)
-                                    <img src="{{ $authUser->avatar_url }}" alt="{{ $authUser->name }}">
-                                @else
-                                    <span>{{ strtoupper(substr($authUser->name, 0, 1)) }}</span>
-                                @endif
-                            </div>
-                            <div class="user-dropdown-info">
-                                <div class="user-dropdown-name">{{ $authUser->name }}</div>
-                                <div class="user-dropdown-role">{{ $currentRoleLabel }} · {{ '@'.$authUser->username }}</div>
-                            </div>
-                        </div>
-
-                        <div class="user-dropdown-divider"></div>
-
-                        <a href="{{ route('profile.edit') }}" class="user-dropdown-item" role="menuitem">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-5.5-2.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM10 12a5.99 5.99 0 0 0-4.793 2.39A6.483 6.483 0 0 0 10 16.5a6.483 6.483 0 0 0 4.793-2.11A5.99 5.99 0 0 0 10 12Z" clip-rule="evenodd"/></svg>
-                            <span>Pengaturan Profil</span>
-                        </a>
-
-                        <div class="user-dropdown-divider"></div>
-                        <div style="padding:6px 16px 2px; font-size:0.68rem; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:0.04em;">Billing System</div>
-                        <a href="{{ route('billing.utilities.hub') }}" class="user-dropdown-item" role="menuitem">
-                            <span style="color:#38bdf8; font-size:1.05rem; line-height:1;">📊</span>
-                            <span>Utilities Hub</span>
-                        </a>
-                        <a href="{{ route('billing.quick-input') }}" class="user-dropdown-item" role="menuitem">
-                            <span style="color:var(--success); font-size:1.05rem; line-height:1;">⚡</span>
-                            <span>Input Cepat Meteran</span>
-                        </a>
-                        @if($authUser->canManageTenants())
-                        <a href="{{ route('billing.tenants.index') }}" class="user-dropdown-item" role="menuitem">
-                            <span style="color:var(--accent-light); font-size:1.05rem; line-height:1;">🏢</span>
-                            <span>Kelola Tenant</span>
-                        </a>
-                        @endif
-
-                        @if($isGm || $authUser->isSuperAdmin())
-                            <a href="{{ route('gm.monitoring') }}" class="user-dropdown-item" role="menuitem">
-                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" style="color:#facc15;"><path d="M2 11a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-5Zm6-4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V7Zm6-3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V4Z"/></svg>
-                                <span>Executive Summary</span>
-                            </a>
-                        @endif
-
-                        @if($authUser->isSuperAdmin())
-                            <div class="user-dropdown-divider"></div>
-                            <a href="{{ route('admin.whatsapp.settings') }}" class="user-dropdown-item" role="menuitem">
-                                <span style="color:#22c55e; font-size:1.05rem; line-height:1;">📱</span>
-                                <span style="font-weight:600; color:var(--text-primary);">Pengaturan WhatsApp</span>
-                            </a>
-                            <div class="user-dropdown-divider"></div>
-                            <div style="padding:6px 16px 2px; font-size:0.68rem; font-weight:700; color:var(--warning); text-transform:uppercase; letter-spacing:0.04em;">Input Manual (Super Admin)</div>
-                            <a href="{{ route('logsheet.manual.listrik') }}" class="user-dropdown-item" role="menuitem">
-                                <span style="color:var(--warning); font-size:1.05rem; line-height:1;">⚡</span>
-                                <span>Input Manual Listrik</span>
-                            </a>
-                            <a href="{{ route('logsheet.manual.air') }}" class="user-dropdown-item" role="menuitem">
-                                <span style="color:var(--info); font-size:1.05rem; line-height:1;">💧</span>
-                                <span>Input Manual Air</span>
-                            </a>
-                            <a href="{{ route('logsheet.bulk.air') }}" class="user-dropdown-item" role="menuitem">
-                                <span style="color:#38bdf8; font-size:1.05rem; line-height:1;">📤</span>
-                                <span>Bulk Air Gedung (Excel)</span>
-                            </a>
-                            <a href="{{ route('public-area.manual.water') }}" class="user-dropdown-item" role="menuitem">
-                                <span style="color:var(--info); font-size:1.05rem; line-height:1;">💧</span>
-                                <span>Manual Water PA</span>
-                            </a>
-                            <a href="{{ route('public-area.bulk.water') }}" class="user-dropdown-item" role="menuitem">
-                                <span style="color:#34d399; font-size:1.05rem; line-height:1;">📤</span>
-                                <span>Bulk Water PA (Excel)</span>
-                            </a>
-                            <a href="{{ route('public-area.manual.lvsb') }}" class="user-dropdown-item" role="menuitem">
-                                <span style="color:var(--warning); font-size:1.05rem; line-height:1;">⚡</span>
-                                <span>Manual LVSB</span>
-                            </a>
-                            <a href="{{ route('public-area.manual.mvsb') }}" class="user-dropdown-item" role="menuitem">
-                                <span style="color:var(--purple); font-size:1.05rem; line-height:1;">⚡</span>
-                                <span>Manual MVSB 20kV</span>
-                            </a>
-                            <a href="{{ route('public-area.manual.trafo') }}" class="user-dropdown-item" role="menuitem">
-                                <span style="color:#ef4444; font-size:1.05rem; line-height:1;">⚡</span>
-                                <span>Manual Trafo</span>
-                            </a>
-                        @endif
-
-                        <div class="user-dropdown-divider"></div>
-
-                        <form method="POST" action="{{ route('logout') }}" onsubmit="return confirm('Apakah Anda yakin ingin keluar?')">
-                            @csrf
-                            <button type="submit" class="user-dropdown-item user-dropdown-item--danger" role="menuitem">
-                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 4.25A2.25 2.25 0 0 1 5.25 2h5.5A2.25 2.25 0 0 1 13 4.25v2a.75.75 0 0 1-1.5 0v-2a.75.75 0 0 0-.75-.75h-5.5a.75.75 0 0 0-.75.75v11.5c0 .414.336.75.75.75h5.5a.75.75 0 0 0 .75-.75v-2a.75.75 0 0 1 1.5 0v2A2.25 2.25 0 0 1 10.75 18h-5.5A2.25 2.25 0 0 1 3 15.75V4.25Z" clip-rule="evenodd"/><path fill-rule="evenodd" d="M19 10a.75.75 0 0 0-.75-.75H8.704l1.048-1.08a.75.75 0 1 0-1.004-1.11l-2.5 2.567a.75.75 0 0 0 0 1.086l2.5 2.567a.75.75 0 1 0 1.004-1.11l-1.048-1.08h9.546A.75.75 0 0 0 19 10Z" clip-rule="evenodd"/></svg>
-                                <span>Keluar / Logout</span>
-                            </button>
-                        </form>
-                    </div>
+                    @include('layouts.partials.user-dropdown-menu', ['menuId' => 'desktopUserMenu'])
                 </div>
             </div>
         </header>
@@ -782,59 +588,49 @@
     });
 
     // User Dropdown (Mobile & Desktop)
-    function setupUserDropdown(triggerId, menuId) {
-        const trigger = document.getElementById(triggerId);
-        const menu = document.getElementById(menuId);
-        if (!trigger || !menu) return;
-        const container = trigger.closest('.user-dropdown-container');
-        if (!container) return;
-
-        trigger.addEventListener('click', function(e) {
-            e.stopPropagation();
-            const wasActive = container.classList.contains('is-active');
-            // Close other dropdowns
-            document.querySelectorAll('.user-dropdown-container').forEach(c => {
-                c.classList.remove('is-active');
-                const btn = c.querySelector('button');
-                if (btn) btn.setAttribute('aria-expanded', 'false');
-            });
-            if (!wasActive) {
-                container.classList.add('is-active');
-                trigger.setAttribute('aria-expanded', 'true');
-            }
+    function closeAllUserDropdowns() {
+        document.querySelectorAll('.user-dropdown-container').forEach(c => {
+            c.classList.remove('is-active');
+            const btn = c.querySelector('button');
+            if (btn) btn.setAttribute('aria-expanded', 'false');
         });
     }
 
-    setupUserDropdown('mobileUserBtn', 'mobileUserMenu');
-    setupUserDropdown('desktopUserBtn', 'desktopUserMenu');
-
-    // Global toggle function for inline calls or touch events
-    window.toggleMobileUserMenu = function(e) {
+    function toggleUserDropdownByTrigger(triggerId, e) {
         if (e) e.stopPropagation();
-        const btn = document.getElementById('mobileUserBtn');
-        if (!btn) return;
-        const container = btn.closest('.user-dropdown-container');
+        const trigger = document.getElementById(triggerId);
+        if (!trigger) return;
+        const container = trigger.closest('.user-dropdown-container');
         if (!container) return;
         const wasActive = container.classList.contains('is-active');
-        document.querySelectorAll('.user-dropdown-container').forEach(c => {
-            c.classList.remove('is-active');
-            const b = c.querySelector('button');
-            if (b) b.setAttribute('aria-expanded', 'false');
-        });
+        closeAllUserDropdowns();
         if (!wasActive) {
             container.classList.add('is-active');
-            btn.setAttribute('aria-expanded', 'true');
+            trigger.setAttribute('aria-expanded', 'true');
         }
+    }
+
+    const desktopUserBtn = document.getElementById('desktopUserBtn');
+    if (desktopUserBtn) {
+        desktopUserBtn.addEventListener('click', function(e) {
+            toggleUserDropdownByTrigger('desktopUserBtn', e);
+        });
+    }
+
+    // Global toggle function for mobile avatar button (onclick)
+    window.toggleMobileUserMenu = function(e) {
+        toggleUserDropdownByTrigger('mobileUserBtn', e);
     };
 
-    // Close on outside click
+    // Close on outside click or Escape key
     document.addEventListener('click', function(e) {
         if (!e.target.closest('.user-dropdown-container')) {
-            document.querySelectorAll('.user-dropdown-container').forEach(c => {
-                c.classList.remove('is-active');
-                const btn = c.querySelector('button');
-                if (btn) btn.setAttribute('aria-expanded', 'false');
-            });
+            closeAllUserDropdowns();
+        }
+    });
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            closeAllUserDropdowns();
         }
     });
 
