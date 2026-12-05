@@ -58,7 +58,7 @@
                 ← Kembali ke Riwayat
             </a>
 
-            @if($canManage || ($reading->user_id === auth()->id() && $reading->tanggal->isToday()))
+            @if($isSuperAdmin)
                 <a href="{{ route('public-area.trafo.edit', $reading) }}" class="btn btn-sm btn-primary" style="background:#ef4444; border-color:#ef4444;">
                     ✏️ Edit Data
                 </a>
@@ -108,7 +108,7 @@
     {{-- ══════════════════════════════════════════════════════════════════════ --}}
     {{-- DETAIL TRAFO A & TRAFO B                                               --}}
     {{-- ══════════════════════════════════════════════════════════════════════ --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:20px; margin-bottom:24px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap:20px; margin-bottom:24px;">
         {{-- CARD TRAFO A --}}
         <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:12px; padding:20px; box-shadow:var(--shadow-sm);">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; padding-bottom:10px; border-bottom:1px dashed var(--border);">
@@ -260,7 +260,7 @@
             </span>
         </div>
 
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:20px; align-items:start;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap:20px; align-items:start;">
             <div>
                 <table style="width:100%; border-collapse:collapse; font-size:0.84rem; margin-bottom:16px;">
                     <tr style="border-bottom:1px solid var(--border);">

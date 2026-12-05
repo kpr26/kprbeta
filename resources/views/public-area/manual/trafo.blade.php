@@ -2,6 +2,7 @@
 
 @php
     $n = fn ($v, $d = 2) => ($v !== null && $v !== '') ? number_format((float)$v, $d, ',', '.') : '';
+    $numVal = fn ($v, $d = 1) => ($v !== null && $v !== '') ? number_format((float)$v, $d, '.', '') : '';
     $selectedDateCarbon = \Carbon\Carbon::parse($tanggal);
 @endphp
 
@@ -155,23 +156,23 @@
 
             <div style="margin-bottom:16px;">
                 <label style="font-size:0.78rem; font-weight:700; color:var(--text-secondary); text-transform:uppercase; display:block; margin-bottom:6px;">Suhu Kumparan / Winding (°C) *</label>
-                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:12px;">
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap:12px;">
                     <div>
                         <span style="font-size:0.72rem; color:var(--text-muted);">Ch 1 (R)</span>
-                        <input type="number" step="0.1" name="trafo_a_suhu_ch1" id="trafo_a_ch1" class="input input-temp-a" value="{{ old('trafo_a_suhu_ch1', $n($reading->trafo_a_suhu_ch1, 1)) }}" placeholder="0.0" style="width:100%; font-weight:700;" required>
+                        <input type="number" step="0.1" name="trafo_a_suhu_ch1" id="trafo_a_ch1" class="input input-temp-a" value="{{ old('trafo_a_suhu_ch1', $numVal($reading->trafo_a_suhu_ch1, 1)) }}" placeholder="0.0" style="width:100%; font-weight:700;" required>
                     </div>
                     <div>
                         <span style="font-size:0.72rem; color:var(--text-muted);">Ch 2 (S)</span>
-                        <input type="number" step="0.1" name="trafo_a_suhu_ch2" id="trafo_a_ch2" class="input input-temp-a" value="{{ old('trafo_a_suhu_ch2', $n($reading->trafo_a_suhu_ch2, 1)) }}" placeholder="0.0" style="width:100%; font-weight:700;" required>
+                        <input type="number" step="0.1" name="trafo_a_suhu_ch2" id="trafo_a_ch2" class="input input-temp-a" value="{{ old('trafo_a_suhu_ch2', $numVal($reading->trafo_a_suhu_ch2, 1)) }}" placeholder="0.0" style="width:100%; font-weight:700;" required>
                     </div>
                     <div>
                         <span style="font-size:0.72rem; color:var(--text-muted);">Ch 3 (T)</span>
-                        <input type="number" step="0.1" name="trafo_a_suhu_ch3" id="trafo_a_ch3" class="input input-temp-a" value="{{ old('trafo_a_suhu_ch3', $n($reading->trafo_a_suhu_ch3, 1)) }}" placeholder="0.0" style="width:100%; font-weight:700;" required>
+                        <input type="number" step="0.1" name="trafo_a_suhu_ch3" id="trafo_a_ch3" class="input input-temp-a" value="{{ old('trafo_a_suhu_ch3', $numVal($reading->trafo_a_suhu_ch3, 1)) }}" placeholder="0.0" style="width:100%; font-weight:700;" required>
                     </div>
                 </div>
             </div>
 
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:14px; margin-bottom:16px;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap:14px; margin-bottom:16px;">
                 <div>
                     <label style="font-size:0.75rem; font-weight:700; color:var(--text-secondary); text-transform:uppercase; display:block; margin-bottom:4px;">Status Trafo A *</label>
                     <div class="seg-group">
@@ -201,7 +202,7 @@
                 </div>
             </div>
 
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:16px;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap:16px;">
                 <div>
                     <label style="font-size:0.75rem; font-weight:700; color:var(--text-secondary); text-transform:uppercase; display:block; margin-bottom:4px;">Foto TCU Trafo A (Opsional jika sudah ada)</label>
                     <input type="file" name="trafo_a_foto_tcu" accept="image/*" class="input" style="width:100%; font-size:0.8rem;">
@@ -225,23 +226,23 @@
 
             <div style="margin-bottom:16px;">
                 <label style="font-size:0.78rem; font-weight:700; color:var(--text-secondary); text-transform:uppercase; display:block; margin-bottom:6px;">Suhu Kumparan / Winding (°C) *</label>
-                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:12px;">
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap:12px;">
                     <div>
                         <span style="font-size:0.72rem; color:var(--text-muted);">Ch 1 (R)</span>
-                        <input type="number" step="0.1" name="trafo_b_suhu_ch1" id="trafo_b_ch1" class="input input-temp-b" value="{{ old('trafo_b_suhu_ch1', $n($reading->trafo_b_suhu_ch1, 1)) }}" placeholder="0.0" style="width:100%; font-weight:700;" required>
+                        <input type="number" step="0.1" name="trafo_b_suhu_ch1" id="trafo_b_ch1" class="input input-temp-b" value="{{ old('trafo_b_suhu_ch1', $numVal($reading->trafo_b_suhu_ch1, 1)) }}" placeholder="0.0" style="width:100%; font-weight:700;" required>
                     </div>
                     <div>
                         <span style="font-size:0.72rem; color:var(--text-muted);">Ch 2 (S)</span>
-                        <input type="number" step="0.1" name="trafo_b_suhu_ch2" id="trafo_b_ch2" class="input input-temp-b" value="{{ old('trafo_b_suhu_ch2', $n($reading->trafo_b_suhu_ch2, 1)) }}" placeholder="0.0" style="width:100%; font-weight:700;" required>
+                        <input type="number" step="0.1" name="trafo_b_suhu_ch2" id="trafo_b_ch2" class="input input-temp-b" value="{{ old('trafo_b_suhu_ch2', $numVal($reading->trafo_b_suhu_ch2, 1)) }}" placeholder="0.0" style="width:100%; font-weight:700;" required>
                     </div>
                     <div>
                         <span style="font-size:0.72rem; color:var(--text-muted);">Ch 3 (T)</span>
-                        <input type="number" step="0.1" name="trafo_b_suhu_ch3" id="trafo_b_ch3" class="input input-temp-b" value="{{ old('trafo_b_suhu_ch3', $n($reading->trafo_b_suhu_ch3, 1)) }}" placeholder="0.0" style="width:100%; font-weight:700;" required>
+                        <input type="number" step="0.1" name="trafo_b_suhu_ch3" id="trafo_b_ch3" class="input input-temp-b" value="{{ old('trafo_b_suhu_ch3', $numVal($reading->trafo_b_suhu_ch3, 1)) }}" placeholder="0.0" style="width:100%; font-weight:700;" required>
                     </div>
                 </div>
             </div>
 
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:14px; margin-bottom:16px;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap:14px; margin-bottom:16px;">
                 <div>
                     <label style="font-size:0.75rem; font-weight:700; color:var(--text-secondary); text-transform:uppercase; display:block; margin-bottom:4px;">Status Trafo B *</label>
                     <div class="seg-group">
@@ -271,7 +272,7 @@
                 </div>
             </div>
 
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:16px;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap:16px;">
                 <div>
                     <label style="font-size:0.75rem; font-weight:700; color:var(--text-secondary); text-transform:uppercase; display:block; margin-bottom:4px;">Foto TCU Trafo B (Opsional jika sudah ada)</label>
                     <input type="file" name="trafo_b_foto_tcu" accept="image/*" class="input" style="width:100%; font-size:0.8rem;">
@@ -292,7 +293,7 @@
                 <strong style="font-size:1.02rem; color:var(--text-primary);">3. SYSTEM PENDINGIN RUANGAN (AC RUANG TRAFO)</strong>
             </div>
 
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:14px; margin-bottom:16px;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap:14px; margin-bottom:16px;">
                 <div>
                     <label style="font-size:0.75rem; font-weight:700; color:var(--text-secondary); text-transform:uppercase; display:block; margin-bottom:4px;">Status AC *</label>
                     <div class="seg-group seg-group-blue">
@@ -319,18 +320,18 @@
                 </div>
             </div>
 
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:16px; margin-bottom:16px;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap:16px; margin-bottom:16px;">
                 <div>
                     <label style="font-size:0.75rem; font-weight:700; color:var(--text-secondary); text-transform:uppercase; display:block; margin-bottom:4px;">Set Point Temperature AC (°C) *</label>
-                    <input type="number" step="0.5" name="ac_set_point_suhu" class="input" value="{{ old('ac_set_point_suhu', $n($reading->ac_set_point_suhu, 1)) }}" placeholder="20.0" style="width:100%; font-weight:700;" required>
+                    <input type="number" step="0.5" name="ac_set_point_suhu" class="input" value="{{ old('ac_set_point_suhu', $numVal($reading->ac_set_point_suhu, 1)) }}" placeholder="20.0" style="width:100%; font-weight:700;" required>
                 </div>
                 <div>
                     <label style="font-size:0.75rem; font-weight:700; color:var(--text-secondary); text-transform:uppercase; display:block; margin-bottom:4px;">Suhu Aktual Ruangan (°C) *</label>
-                    <input type="number" step="0.1" name="ac_suhu_ruangan" class="input" value="{{ old('ac_suhu_ruangan', $n($reading->ac_suhu_ruangan, 1)) }}" placeholder="24.5" style="width:100%; font-weight:700;" required>
+                    <input type="number" step="0.1" name="ac_suhu_ruangan" class="input" value="{{ old('ac_suhu_ruangan', $numVal($reading->ac_suhu_ruangan, 1)) }}" placeholder="24.5" style="width:100%; font-weight:700;" required>
                 </div>
             </div>
 
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:16px;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap:16px;">
                 <div>
                     <label style="font-size:0.75rem; font-weight:700; color:var(--text-secondary); text-transform:uppercase; display:block; margin-bottom:4px;">Foto Remote AC (Opsional jika sudah ada)</label>
                     <input type="file" name="ac_foto_remote" accept="image/*" class="input" style="width:100%; font-size:0.8rem;">

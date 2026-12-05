@@ -196,7 +196,10 @@ class PublicAreaTrafoTest extends TestCase
 
         $res = $this->actingAs($this->teknisi)->postJson(route('public-area.trafo.store'), $payload);
         $res->assertOk();
-        $res->assertJsonFragment(['success' => true]);
+        $res->assertJsonFragment([
+            'success' => true,
+            'target'  => route('public-area.trafo.index'),
+        ]);
     }
 
     public function test_temperature_threshold_calculation()
@@ -425,5 +428,120 @@ class PublicAreaTrafoTest extends TestCase
         $resPdf->assertSee('Tren Suhu Trafo A');
         $resPdf->assertSee('Tren Suhu Trafo B');
         $resPdf->assertSee('Suhu Ruang AC (°C)');
+    }
+
+    public function test_standardized_views_and_edit_permissions_work_across_all_non_gm_roles()
+    {
+        $today = Carbon::today();
+        $reading = PublicAreaTrafoReading::create([
+            'tanggal'            => $today->toDateString(),
+            'user_id'            => $this->teknisi->id,
+            'trafo_a_suhu_ch1'   => 70.5,
+            'trafo_a_suhu_ch2'   => 72.5,
+            'trafo_a_suhu_ch3'   => 71.2,
+            'trafo_a_status'     => 'Aktif',
+            'trafo_a_noise'      => 'Normal',
+            'trafo_a_vrt_status' => 'Normal',
+            'trafo_a_vrt_mode'   => 'Auto',
+            'trafo_a_foto_tcu'   => 'trafo/tcu_a_existing.png',
+            'trafo_b_suhu_ch1'   => 28.0,
+            'trafo_b_suhu_ch2'   => 28.5,
+            'trafo_b_suhu_ch3'   => 27.9,
+            'trafo_b_status'     => 'Non aktif',
+            'trafo_b_noise'      => 'Normal',
+            'trafo_b_vrt_status' => 'Normal',
+            'trafo_b_vrt_mode'   => 'Auto',
+            'trafo_b_foto_tcu'   => 'trafo/tcu_b_existing.png',
+            'ac_status'          => 'On',
+            'ac_mode'            => 'Cool',
+            'ac_unit_beroperasi' => 2,
+            'ac_set_point_suhu'  => 20.5,
+            'ac_suhu_ruangan'    => 24.5,
+            'ac_foto_remote'     => 'trafo/ac_existing.png',
+        ]);
+
+        // Semua role non-GM melihat grafik terpisah, tabel desktop + kartu mobile/APK, dan paginasi standar
+        foreach ([$this->superadmin, $this->spv, $this->engAdmin, $this->teknisi, $this->regularUser] as $user) {
+            $res = $this->actingAs($user)->get(route('public-area.trafo.index'));
+            $res->assertOk();
+            $res->assertSee('chart-trafo-a');
+            $res->assertSee('chart-trafo-b');
+            $res->assertSee('trafo-desktop-table');
+            $res->assertSee('trafo-mobile-cards');
+            $res->assertSee('trafo-pagination-top');
+        }
+
+        // HANYA Super Admin yang dapat membuka Edit Data, melihat tombol Edit/Hapus, dan menyimpan pembaruan
+        $superIndex = $this->actingAs($this->superadmin)->get(route('public-area.trafo.index'));
+        $superIndex->assertOk();
+        $superIndex->assertSee('Edit Data Hari Ini');
+        $superIndex->assertSee(route('public-area.trafo.edit', $reading), false);
+        $superIndex->assertSee(route('public-area.trafo.destroy', $reading), false);
+
+        $superEdit = $this->actingAs($this->superadmin)->get(route('public-area.trafo.edit', $reading));
+        $superEdit->assertOk();
+        $superEdit->assertSee('value="72.5"', false);
+        $superEdit->assertSee('value="24.5"', false);
+
+        $updatePayload = [
+            'tanggal'            => $today->toDateString(),
+            'trafo_a_suhu_ch1'   => 70.5,
+            'trafo_a_suhu_ch2'   => 73.0,
+            'trafo_a_suhu_ch3'   => 71.2,
+            'trafo_a_status'     => 'Aktif',
+            'trafo_a_noise'      => 'Normal',
+            'trafo_a_vrt_status' => 'Normal',
+            'trafo_a_vrt_mode'   => 'Auto',
+            'trafo_b_suhu_ch1'   => 28.0,
+            'trafo_b_suhu_ch2'   => 28.5,
+            'trafo_b_suhu_ch3'   => 27.9,
+            'trafo_b_status'     => 'Non aktif',
+            'trafo_b_noise'      => 'Normal',
+            'trafo_b_vrt_status' => 'Normal',
+            'trafo_b_vrt_mode'   => 'Auto',
+            'ac_status'          => 'On',
+            'ac_mode'            => 'Cool',
+            'ac_unit_beroperasi' => 2,
+            'ac_set_point_suhu'  => 20.5,
+            'ac_suhu_ruangan'    => 24.5,
+        ];
+        $this->actingAs($this->superadmin)
+            ->put(route('public-area.trafo.update', $reading), $updatePayload)
+            ->assertRedirect(route('public-area.trafo.index'));
+        $this->assertEquals(73.0, (float) $reading->fresh()->trafo_a_suhu_ch2);
+
+        // Teknisi (meskipun pembuat data hari ini), Eng Admin, Eng SPV, dan User biasa TIDAK BOLEH edit/update/hapus
+        foreach ([$this->teknisi, $this->engAdmin, $this->spv, $this->regularUser] as $nonEditor) {
+            $idx = $this->actingAs($nonEditor)->get(route('public-area.trafo.index'));
+            $idx->assertOk();
+            $idx->assertDontSee('Edit Data Hari Ini');
+            $idx->assertDontSee(route('public-area.trafo.edit', $reading), false);
+            $idx->assertDontSee(route('public-area.trafo.destroy', $reading), false);
+
+            $show = $this->actingAs($nonEditor)->get(route('public-area.trafo.show', $reading));
+            $show->assertOk();
+            $show->assertDontSee(route('public-area.trafo.edit', $reading), false);
+            $show->assertDontSee(route('public-area.trafo.destroy', $reading), false);
+
+            $this->actingAs($nonEditor)
+                ->get(route('public-area.trafo.create', ['tanggal' => $today->toDateString()]))
+                ->assertRedirect(route('public-area.trafo.show', $reading));
+
+            $this->actingAs($nonEditor)
+                ->get(route('public-area.trafo.edit', $reading))
+                ->assertStatus(403);
+
+            $this->actingAs($nonEditor)
+                ->put(route('public-area.trafo.update', $reading), $updatePayload)
+                ->assertStatus(403);
+
+            $this->actingAs($nonEditor)
+                ->delete(route('public-area.trafo.destroy', $reading))
+                ->assertStatus(403);
+
+            $this->actingAs($nonEditor)
+                ->post(route('public-area.trafo.store'), ['tanggal' => $today->toDateString()])
+                ->assertStatus(403);
+        }
     }
 }

@@ -38,6 +38,49 @@
         color: #ffffff !important;
         box-shadow: 0 2px 6px rgba(239, 68, 68, 0.35);
     }
+    .kpr-chart-card {
+        min-width: 0;
+        overflow: hidden;
+    }
+    .trafo-desktop-table {
+        display: block;
+    }
+    .trafo-mobile-cards {
+        display: none;
+        margin-top: 12px;
+    }
+    .trafo-mobile-checkall {
+        display: none;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: var(--text-secondary);
+        cursor: pointer;
+        margin: 0;
+    }
+    @media (max-width: 768px) {
+        .trafo-desktop-table {
+            display: none !important;
+        }
+        .trafo-mobile-cards {
+            display: block !important;
+        }
+        .trafo-mobile-checkall {
+            display: inline-flex !important;
+        }
+        .trafo-filter-form {
+            width: 100%;
+        }
+        .trafo-filter-form input[type="date"] {
+            flex: 1 1 130px;
+            min-width: 0;
+            width: auto !important;
+        }
+        .kpr-chart-card {
+            padding: 12px !important;
+        }
+    }
 </style>
 
 <section class="panel" style="max-width:1300px; margin:0 auto;">
@@ -94,7 +137,7 @@
                 Informasi Penting Batas Suhu Operasional Trafo
             </strong>
         </div>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap:12px;">
             <div style="background:var(--bg-card); border-left:4px solid #ef4444; border-radius:6px; padding:10px 14px;">
                 <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700;">BATAS KRITIS (TRIP)</div>
                 <div style="font-size:1.1rem; font-weight:800; color:#ef4444; margin:2px 0;">Suhu ≥ 135 °C</div>
@@ -139,7 +182,7 @@
                 </a>
             </div>
 
-            <form method="GET" action="{{ route('public-area.trafo.index') }}" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:0;">
+            <form method="GET" action="{{ route('public-area.trafo.index') }}" class="trafo-filter-form" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:0;">
                 <span style="font-size:0.75rem; color:var(--text-muted); font-weight:600;">Rentang:</span>
                 <input type="date" name="start_date" value="{{ $startDate->format('Y-m-d') }}" max="{{ today()->toDateString() }}" class="input" style="padding:4px 8px; font-size:0.8rem; width:135px;" title="Tanggal Mulai">
                 <span style="color:var(--text-muted); font-size:0.8rem;">s/d</span>
@@ -149,7 +192,24 @@
                 </button>
             </form>
         </div>
+
+        {{-- Active Interval Info Pill --}}
+        <div style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; font-size:0.78rem;">
+            <div style="color:var(--text-secondary); display:flex; align-items:center; gap:6px;">
+                <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#ef4444;"></span>
+                <span>Interval Aktif: <strong style="color:var(--text-primary);">{{ $startDate->translatedFormat('d M Y') }} s/d {{ $endDate->translatedFormat('d M Y') }}</strong> ({{ $intervalDays }} hari)</span>
+            </div>
+            <span style="color:var(--text-muted); font-size:0.74rem;">* Ekspor Excel &amp; PDF otomatis mengikuti interval aktif (maksimal 12 bulan / 1 tahun).</span>
+        </div>
     </div>
+
+    {{-- Pill Mode Offline Khusus Teknisi --}}
+    @if(auth()->user()->role === 'teknisi')
+        <div style="display:inline-flex; align-items:center; gap:8px; background:rgba(200,170,110,0.06); border:1px solid rgba(200,170,110,0.22); border-radius:20px; padding:4px 12px; margin-bottom:16px; font-size:0.78rem; color:var(--text-secondary);">
+            <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#10b981; box-shadow:0 0 6px #10b981;"></span>
+            <span><strong style="color:var(--accent-light);">Mode Offline Aktif:</strong> Data Trafo &amp; foto TCU tersimpan otomatis di HP saat sinyal terputus dan tersinkron saat online.</span>
+        </div>
+    @endif
 
     {{-- ══════════════════════════════════════════════════════════════════════ --}}
     {{-- STATUS HARI INI CARD                                                   --}}
@@ -192,9 +252,11 @@
                         <a href="{{ route('public-area.trafo.show', $todayReading) }}" class="btn btn-sm">
                             Lihat Detail
                         </a>
-                        <a href="{{ route('public-area.trafo.edit', $todayReading) }}" class="btn btn-sm btn-primary" style="background:#ef4444; border-color:#ef4444;">
-                            ✏️ Edit Data Hari Ini
-                        </a>
+                        @if($isSuperAdmin)
+                            <a href="{{ route('public-area.trafo.edit', $todayReading) }}" class="btn btn-sm btn-primary" style="background:#ef4444; border-color:#ef4444;">
+                                ✏️ Edit Data Hari Ini
+                            </a>
+                        @endif
                     </div>
                 @else
                     <a href="{{ route('public-area.trafo.create') }}" class="btn btn-sm btn-primary" style="background:#ef4444; border-color:#ef4444; font-weight:700; padding:8px 16px;">
@@ -208,7 +270,7 @@
     {{-- ══════════════════════════════════════════════════════════════════════ --}}
     {{-- STATS METRIC CARDS                                                     --}}
     {{-- ══════════════════════════════════════════════════════════════════════ --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:16px; margin-bottom:24px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap:16px; margin-bottom:24px;">
         <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:12px; padding:16px; box-shadow:var(--shadow-sm);">
             <div style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted); font-weight:700;">Rata-rata Suhu Trafo A</div>
             <div style="font-size:1.6rem; font-weight:800; color:#ef4444; margin:6px 0;">
@@ -355,16 +417,22 @@
             </div>
 
             @if($isSuperAdmin && $rows->count() > 0)
-                <div id="bulk-actions-bar" style="display:none; align-items:center; gap:8px; background:rgba(239,68,68,0.08); border:1px solid rgba(239,68,68,0.3); border-radius:8px; padding:6px 12px;">
-                    <span style="font-size:0.78rem; font-weight:700; color:var(--text-secondary);">
-                        <span id="bulk-selected-count">0</span> data dipilih:
-                    </span>
-                    <button type="button" class="btn btn-sm btn-success" id="btn-bulk-verify" style="font-size:0.75rem; padding:4px 10px;">
-                        ✓ Verifikasi Masal
-                    </button>
-                    <button type="button" class="btn btn-sm btn-danger" id="btn-bulk-destroy" style="font-size:0.75rem; padding:4px 10px;">
-                        🗑️ Hapus Masal
-                    </button>
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <label class="trafo-mobile-checkall">
+                        <input type="checkbox" id="check-all-mobile" style="accent-color:#ef4444; cursor:pointer; width:16px; height:16px;">
+                        <span>Pilih Semua</span>
+                    </label>
+                    <div id="bulk-actions-bar" style="display:none; align-items:center; gap:8px; background:rgba(239,68,68,0.08); border:1px solid rgba(239,68,68,0.3); border-radius:8px; padding:6px 12px; flex-wrap:wrap;">
+                        <span style="font-size:0.78rem; font-weight:700; color:var(--text-secondary);">
+                            <span id="bulk-selected-count">0</span> data dipilih:
+                        </span>
+                        <button type="button" class="btn btn-sm btn-success" id="btn-bulk-verify" style="font-size:0.75rem; padding:4px 10px;">
+                            ✓ Verifikasi Masal
+                        </button>
+                        <button type="button" class="btn btn-sm btn-danger" id="btn-bulk-destroy" style="font-size:0.75rem; padding:4px 10px;">
+                            🗑️ Hapus Masal
+                        </button>
+                    </div>
                 </div>
             @endif
         </div>
@@ -374,181 +442,186 @@
                 Belum ada data pencatatan Logsheet Trafo pada interval tanggal terpilih.
             </div>
         @else
-            {{-- Tabel Desktop --}}
-            <div class="table-responsive" style="overflow-x:auto;">
-                <table class="table" style="width:100%; border-collapse:collapse; font-size:0.82rem;">
-                    <thead>
-                        <tr style="background:var(--bg-card-subtle); border-bottom:1px solid var(--border);">
-                            @if($isSuperAdmin)
-                                <th style="width:36px; text-align:center;">
-                                    <input type="checkbox" id="check-all" style="accent-color:#ef4444; cursor:pointer;">
-                                </th>
-                            @endif
-                            <th style="padding:10px 12px; text-align:left;">Tanggal</th>
-                            <th style="padding:10px 12px; text-align:center;">Trafo A (Suhu &amp; Status)</th>
-                            <th style="padding:10px 12px; text-align:center;">Trafo B (Suhu &amp; Status)</th>
-                            <th style="padding:10px 12px; text-align:center;">AC Ruangan</th>
-                            <th style="padding:10px 12px; text-align:center;">Dokumentasi Foto</th>
-                            <th style="padding:10px 12px; text-align:left;">Petugas</th>
-                            <th style="padding:10px 12px; text-align:center;">Status</th>
-                            <th style="padding:10px 12px; text-align:center; min-width:110px;">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach($rows as $r)
-                            @php
-                                $thA = $r->thresholdTrafoA();
-                                $thB = $r->thresholdTrafoB();
-                            @endphp
-                            <tr style="border-bottom:1px solid var(--border); transition:background 0.15s ease;" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background='transparent'">
+            {{-- Navigasi Paginasi Halaman Atas (Maksimal 10 Data per Halaman) --}}
+            <div class="kpr-pagination-top" id="trafo-pagination-top"></div>
+
+            {{-- Tabel Desktop (Tampil >= 769px) --}}
+            <div class="trafo-desktop-table">
+                <div class="table-wrap">
+                    <table class="log-table">
+                        <thead>
+                            <tr>
                                 @if($isSuperAdmin)
-                                    <td style="text-align:center;">
-                                        <input type="checkbox" name="bulk_ids[]" value="{{ $r->id }}" class="bulk-item-check" data-tanggal="{{ $r->tanggal->toDateString() }}" style="accent-color:#ef4444; cursor:pointer;">
-                                    </td>
+                                    <th class="c" style="width:40px;">
+                                        <input type="checkbox" id="check-all" style="accent-color:#ef4444; cursor:pointer; width:16px; height:16px;" title="Pilih Semua">
+                                    </th>
                                 @endif
-                                <td style="padding:10px 12px; white-space:nowrap;">
-                                    <div style="font-weight:700; color:var(--text-primary);">{{ $r->tanggal->translatedFormat('d M Y') }}</div>
-                                    <div style="font-size:0.72rem; color:var(--text-muted);">{{ $r->tanggal->translatedFormat('l') }}</div>
-                                </td>
-
-                                {{-- Trafo A --}}
-                                <td style="padding:10px 12px; text-align:left;">
-                                    <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px;">
-                                        <span class="badge" style="background:{{ $thA['bg'] }}; color:{{ $thA['color'] }}; border:1px solid {{ $thA['border'] }}; font-size:0.72rem;">
-                                            Max {{ $n($r->maxSuhuTrafoA(), 1) }}°C
-                                        </span>
-                                        <span style="font-size:0.72rem; font-weight:600; color:{{ $r->trafo_a_status === 'Aktif' ? '#10b981' : '#ef4444' }};">
-                                            ● {{ $r->trafo_a_status }}
-                                        </span>
-                                    </div>
-                                    <div style="font-size:0.74rem; color:var(--text-secondary); line-height:1.4;">
-                                        Ch1: <b>{{ $n($r->trafo_a_suhu_ch1, 1) }}</b> · Ch2: <b>{{ $n($r->trafo_a_suhu_ch2, 1) }}</b> · Ch3: <b>{{ $n($r->trafo_a_suhu_ch3, 1) }}</b> °C
-                                    </div>
-                                    <div style="font-size:0.7rem; color:var(--text-muted); margin-top:2px;">
-                                        Noise: {{ $r->trafo_a_noise }} · VRT: {{ $r->trafo_a_vrt_status }} ({{ $r->trafo_a_vrt_mode }})
-                                    </div>
-                                </td>
-
-                                {{-- Trafo B --}}
-                                <td style="padding:10px 12px; text-align:left;">
-                                    <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px;">
-                                        <span class="badge" style="background:{{ $thB['bg'] }}; color:{{ $thB['color'] }}; border:1px solid {{ $thB['border'] }}; font-size:0.72rem;">
-                                            Max {{ $n($r->maxSuhuTrafoB(), 1) }}°C
-                                        </span>
-                                        <span style="font-size:0.72rem; font-weight:600; color:{{ $r->trafo_b_status === 'Aktif' ? '#10b981' : '#ef4444' }};">
-                                            ● {{ $r->trafo_b_status }}
-                                        </span>
-                                    </div>
-                                    <div style="font-size:0.74rem; color:var(--text-secondary); line-height:1.4;">
-                                        Ch1: <b>{{ $n($r->trafo_b_suhu_ch1, 1) }}</b> · Ch2: <b>{{ $n($r->trafo_b_suhu_ch2, 1) }}</b> · Ch3: <b>{{ $n($r->trafo_b_suhu_ch3, 1) }}</b> °C
-                                    </div>
-                                    <div style="font-size:0.7rem; color:var(--text-muted); margin-top:2px;">
-                                        Noise: {{ $r->trafo_b_noise }} · VRT: {{ $r->trafo_b_vrt_status }} ({{ $r->trafo_b_vrt_mode }})
-                                    </div>
-                                </td>
-
-                                {{-- AC Ruangan --}}
-                                <td style="padding:10px 12px; text-align:left; white-space:nowrap;">
-                                    <div style="font-size:0.8rem; font-weight:700; color:var(--text-primary);">
-                                        Ruang: {{ $n($r->ac_suhu_ruangan, 1) }}°C
-                                    </div>
-                                    <div style="font-size:0.72rem; color:var(--text-muted);">
-                                        Set: {{ $n($r->ac_set_point_suhu, 1) }}°C · Mode: {{ $r->ac_mode }}
-                                    </div>
-                                    <div style="font-size:0.7rem; color:var(--text-secondary);">
-                                        {{ $r->ac_unit_beroperasi }} Unit Operasi ({{ $r->ac_status }})
-                                    </div>
-                                </td>
-
-                                {{-- Foto --}}
-                                <td style="padding:10px 12px; text-align:center; white-space:nowrap;">
-                                    <div style="display:flex; justify-content:center; gap:6px;">
-                                        @if($r->trafo_a_foto_tcu)
-                                            <a href="{{ asset('storage/'.$r->trafo_a_foto_tcu) }}" target="_blank" class="btn btn-sm" style="padding:2px 6px; font-size:0.7rem;" title="Lihat Foto TCU Trafo A">
-                                                📷 TCU A
-                                            </a>
-                                        @endif
-                                        @if($r->trafo_b_foto_tcu)
-                                            <a href="{{ asset('storage/'.$r->trafo_b_foto_tcu) }}" target="_blank" class="btn btn-sm" style="padding:2px 6px; font-size:0.7rem;" title="Lihat Foto TCU Trafo B">
-                                                📷 TCU B
-                                            </a>
-                                        @endif
-                                        @if($r->ac_foto_remote)
-                                            <a href="{{ asset('storage/'.$r->ac_foto_remote) }}" target="_blank" class="btn btn-sm" style="padding:2px 6px; font-size:0.7rem;" title="Lihat Foto Remote AC">
-                                                📷 AC
-                                            </a>
-                                        @endif
-                                    </div>
-                                </td>
-
-                                {{-- Petugas --}}
-                                <td style="padding:10px 12px; white-space:nowrap;">
-                                    <div style="font-weight:600; color:var(--text-primary);">{{ $r->user?->name ?? 'User Terhapus' }}</div>
-                                    <div style="font-size:0.72rem; color:var(--text-muted);">{{ $r->created_at?->format('H:i') ? $r->created_at->format('H:i') . ' WIB' : '—' }}</div>
-                                </td>
-
-                                {{-- Status Verifikasi --}}
-                                <td style="padding:10px 12px; text-align:center; white-space:nowrap;">
-                                    @if ($r->isVerified())
-                                        <span class="badge badge-ok" style="font-size:0.72rem;" title="Diverifikasi {{ $r->verifier?->name ? 'oleh ' . $r->verifier->name : 'Otomatis' }} pada {{ $r->verified_at?->format('d/m/Y H:i') }}">
-                                            ✓ Terverifikasi
-                                        </span>
-                                    @else
-                                        <span class="badge badge-wait" style="font-size:0.72rem;">Menunggu</span>
-                                    @endif
-                                </td>
-
-                                {{-- Aksi --}}
-                                <td style="padding:10px 12px; text-align:center; white-space:nowrap;">
-                                    <div style="display:flex; justify-content:center; gap:4px;">
-                                        <a href="{{ route('public-area.trafo.show', $r) }}" class="btn btn-sm" style="padding:3px 8px; font-size:0.74rem;">
-                                            Detail
-                                        </a>
-
-                                        @if($canManage || ($r->user_id === auth()->id() && $r->tanggal->isToday()))
-                                            <a href="{{ route('public-area.trafo.edit', $r) }}" class="btn btn-sm" style="padding:3px 8px; font-size:0.74rem;">
-                                                Edit
-                                            </a>
-                                        @endif
-
-                                        @if($canManage && $r->needsVerification())
-                                            <form method="POST" action="{{ route('public-area.trafo.verify', $r) }}" style="display:inline;">
-                                                @csrf
-                                                <button type="submit" class="btn btn-sm btn-success" style="padding:3px 8px; font-size:0.74rem;">
-                                                    ✓ Verif
-                                                </button>
-                                            </form>
-                                        @endif
-
-                                        @if($isSuperAdmin || in_array(auth()->user()->role, ['admin', 'eng_admin', 'eng_spv'], true))
-                                            <form method="POST" action="{{ route('public-area.trafo.destroy', $r) }}" style="display:inline;" onsubmit="return confirm('Hapus permanen logsheet Trafo tanggal {{ $r->tanggal->translatedFormat('d F Y') }}?')">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-sm btn-danger" style="padding:3px 8px; font-size:0.74rem;">
-                                                    Hapus
-                                                </button>
-                                            </form>
-                                        @endif
-                                    </div>
-                                </td>
+                                <th class="l">Tanggal</th>
+                                <th class="l">Trafo A (Suhu &amp; Status)</th>
+                                <th class="l">Trafo B (Suhu &amp; Status)</th>
+                                <th class="l">AC Ruangan</th>
+                                <th class="c">Dokumentasi Foto</th>
+                                <th class="l">Petugas</th>
+                                <th class="c">Status</th>
+                                <th class="c" style="min-width:120px;">Aksi</th>
                             </tr>
-                        @endforeach
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            @foreach($rows as $r)
+                                @php
+                                    $thA = $r->thresholdTrafoA();
+                                    $thB = $r->thresholdTrafoB();
+                                @endphp
+                                <tr class="trafo-table-row">
+                                    @if($isSuperAdmin)
+                                        <td class="c" style="vertical-align:middle;">
+                                            <input type="checkbox" name="bulk_ids[]" value="{{ $r->id }}" class="bulk-item-check trafo-desktop-check" data-id="{{ $r->id }}" data-tanggal="{{ $r->tanggal->toDateString() }}" style="accent-color:#ef4444; cursor:pointer; width:16px; height:16px;">
+                                        </td>
+                                    @endif
+                                    <td class="l" style="white-space:nowrap;">
+                                        <div style="font-weight:700; color:var(--text-primary);">{{ $r->tanggal->translatedFormat('d M Y') }}</div>
+                                        <div style="font-size:0.72rem; color:var(--text-muted);">{{ $r->tanggal->translatedFormat('l') }}</div>
+                                    </td>
+
+                                    {{-- Trafo A --}}
+                                    <td class="l" style="white-space:normal; min-width:190px;">
+                                        <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px; flex-wrap:wrap;">
+                                            <span class="badge" style="background:{{ $thA['bg'] }}; color:{{ $thA['color'] }}; border:1px solid {{ $thA['border'] }}; font-size:0.72rem;">
+                                                Max {{ $n($r->maxSuhuTrafoA(), 1) }}°C
+                                            </span>
+                                            <span style="font-size:0.72rem; font-weight:600; color:{{ $r->trafo_a_status === 'Aktif' ? '#10b981' : '#ef4444' }};">
+                                                ● {{ $r->trafo_a_status }}
+                                            </span>
+                                        </div>
+                                        <div style="font-size:0.74rem; color:var(--text-secondary); line-height:1.4;">
+                                            Ch1: <b>{{ $n($r->trafo_a_suhu_ch1, 1) }}</b> · Ch2: <b>{{ $n($r->trafo_a_suhu_ch2, 1) }}</b> · Ch3: <b>{{ $n($r->trafo_a_suhu_ch3, 1) }}</b> °C
+                                        </div>
+                                        <div style="font-size:0.7rem; color:var(--text-muted); margin-top:2px;">
+                                            Noise: {{ $r->trafo_a_noise }} · VRT: {{ $r->trafo_a_vrt_status }} ({{ $r->trafo_a_vrt_mode }})
+                                        </div>
+                                    </td>
+
+                                    {{-- Trafo B --}}
+                                    <td class="l" style="white-space:normal; min-width:190px;">
+                                        <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px; flex-wrap:wrap;">
+                                            <span class="badge" style="background:{{ $thB['bg'] }}; color:{{ $thB['color'] }}; border:1px solid {{ $thB['border'] }}; font-size:0.72rem;">
+                                                Max {{ $n($r->maxSuhuTrafoB(), 1) }}°C
+                                            </span>
+                                            <span style="font-size:0.72rem; font-weight:600; color:{{ $r->trafo_b_status === 'Aktif' ? '#10b981' : '#ef4444' }};">
+                                                ● {{ $r->trafo_b_status }}
+                                            </span>
+                                        </div>
+                                        <div style="font-size:0.74rem; color:var(--text-secondary); line-height:1.4;">
+                                            Ch1: <b>{{ $n($r->trafo_b_suhu_ch1, 1) }}</b> · Ch2: <b>{{ $n($r->trafo_b_suhu_ch2, 1) }}</b> · Ch3: <b>{{ $n($r->trafo_b_suhu_ch3, 1) }}</b> °C
+                                        </div>
+                                        <div style="font-size:0.7rem; color:var(--text-muted); margin-top:2px;">
+                                            Noise: {{ $r->trafo_b_noise }} · VRT: {{ $r->trafo_b_vrt_status }} ({{ $r->trafo_b_vrt_mode }})
+                                        </div>
+                                    </td>
+
+                                    {{-- AC Ruangan --}}
+                                    <td class="l" style="white-space:nowrap;">
+                                        <div style="font-size:0.8rem; font-weight:700; color:var(--text-primary);">
+                                            Ruang: {{ $n($r->ac_suhu_ruangan, 1) }}°C
+                                        </div>
+                                        <div style="font-size:0.72rem; color:var(--text-muted);">
+                                            Set: {{ $n($r->ac_set_point_suhu, 1) }}°C · Mode: {{ $r->ac_mode }}
+                                        </div>
+                                        <div style="font-size:0.7rem; color:var(--text-secondary);">
+                                            {{ $r->ac_unit_beroperasi }} Unit Operasi ({{ $r->ac_status }})
+                                        </div>
+                                    </td>
+
+                                    {{-- Foto --}}
+                                    <td class="c" style="white-space:nowrap;">
+                                        <div style="display:flex; justify-content:center; gap:6px;">
+                                            @if($r->trafo_a_foto_tcu)
+                                                <a href="{{ asset('storage/'.$r->trafo_a_foto_tcu) }}" data-lightbox="{{ asset('storage/'.$r->trafo_a_foto_tcu) }}" data-caption="TCU Trafo A — {{ $r->tanggal->format('d/m/Y') }}" class="btn btn-sm" style="padding:2px 6px; font-size:0.7rem;" title="Lihat Foto TCU Trafo A">
+                                                    📷 TCU A
+                                                </a>
+                                            @endif
+                                            @if($r->trafo_b_foto_tcu)
+                                                <a href="{{ asset('storage/'.$r->trafo_b_foto_tcu) }}" data-lightbox="{{ asset('storage/'.$r->trafo_b_foto_tcu) }}" data-caption="TCU Trafo B — {{ $r->tanggal->format('d/m/Y') }}" class="btn btn-sm" style="padding:2px 6px; font-size:0.7rem;" title="Lihat Foto TCU Trafo B">
+                                                    📷 TCU B
+                                                </a>
+                                            @endif
+                                            @if($r->ac_foto_remote)
+                                                <a href="{{ asset('storage/'.$r->ac_foto_remote) }}" data-lightbox="{{ asset('storage/'.$r->ac_foto_remote) }}" data-caption="Remote AC Ruang Trafo — {{ $r->tanggal->format('d/m/Y') }}" class="btn btn-sm" style="padding:2px 6px; font-size:0.7rem;" title="Lihat Foto Remote AC">
+                                                    📷 AC
+                                                </a>
+                                            @endif
+                                        </div>
+                                    </td>
+
+                                    {{-- Petugas --}}
+                                    <td class="l" style="white-space:nowrap;">
+                                        <div style="font-weight:600; color:var(--text-primary);">{{ $r->user?->name ?? 'User Terhapus' }}</div>
+                                        <div style="font-size:0.72rem; color:var(--text-muted);">{{ $r->created_at?->format('H:i') ? $r->created_at->format('H:i') . ' WIB' : '—' }}</div>
+                                    </td>
+
+                                    {{-- Status Verifikasi --}}
+                                    <td class="c" style="white-space:nowrap;">
+                                        @if ($r->isVerified())
+                                            <span class="badge badge-ok" style="font-size:0.72rem;" title="Diverifikasi {{ $r->verifier?->name ? 'oleh ' . $r->verifier->name : 'Otomatis' }} pada {{ $r->verified_at?->format('d/m/Y H:i') }}">
+                                                ✓ Terverifikasi
+                                            </span>
+                                        @else
+                                            <span class="badge badge-wait" style="font-size:0.72rem;">Menunggu</span>
+                                        @endif
+                                    </td>
+
+                                    {{-- Aksi --}}
+                                    <td class="c" style="white-space:nowrap;">
+                                        <div style="display:flex; justify-content:center; gap:4px;">
+                                            <a href="{{ route('public-area.trafo.show', $r) }}" class="btn btn-sm" style="padding:3px 8px; font-size:0.74rem;">
+                                                Detail
+                                            </a>
+
+                                            @if($isSuperAdmin)
+                                                <a href="{{ route('public-area.trafo.edit', $r) }}" class="btn btn-sm" style="padding:3px 8px; font-size:0.74rem;">
+                                                    Edit
+                                                </a>
+                                            @endif
+
+                                            @if($canManage && $r->needsVerification())
+                                                <form method="POST" action="{{ route('public-area.trafo.verify', $r) }}" style="display:inline;">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-sm btn-success" style="padding:3px 8px; font-size:0.74rem;">
+                                                        ✓ Verif
+                                                    </button>
+                                                </form>
+                                            @endif
+
+                                            @if($isSuperAdmin)
+                                                <form method="POST" action="{{ route('public-area.trafo.destroy', $r) }}" style="display:inline;" onsubmit="return confirm('Hapus permanen logsheet Trafo tanggal {{ $r->tanggal->translatedFormat('d F Y') }}?')">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="btn btn-sm btn-danger" style="padding:3px 8px; font-size:0.74rem;">
+                                                        Hapus
+                                                    </button>
+                                                </form>
+                                            @endif
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
-            {{-- Mobile Cards --}}
-            <div class="mobile-only" style="margin-top:16px;">
+            {{-- Mobile & APK Cards (Tampil <= 768px) --}}
+            <div class="trafo-mobile-cards">
                 @foreach($rows as $r)
                     @php
                         $thA = $r->thresholdTrafoA();
                         $thB = $r->thresholdTrafoB();
                     @endphp
-                    <div style="background:var(--bg-card-subtle); border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:12px;">
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <div class="trafo-mobile-card" style="background:var(--bg-card-subtle); border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:12px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px;">
                             <div style="display:flex; align-items:center; gap:8px;">
                                 @if($isSuperAdmin)
-                                    <input type="checkbox" name="bulk_ids[]" value="{{ $r->id }}" class="bulk-item-check" data-tanggal="{{ $r->tanggal->toDateString() }}" style="accent-color:#ef4444; cursor:pointer;">
+                                    <input type="checkbox" name="bulk_ids[]" value="{{ $r->id }}" class="bulk-item-check trafo-mobile-check" data-id="{{ $r->id }}" data-tanggal="{{ $r->tanggal->toDateString() }}" style="accent-color:#ef4444; cursor:pointer; width:17px; height:17px;">
                                 @endif
                                 <div>
                                     <strong style="color:var(--text-primary); font-size:0.9rem;">{{ $r->tanggal->translatedFormat('D, d M Y') }}</strong>
@@ -565,51 +638,75 @@
                         </div>
 
                         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0; font-size:0.78rem;">
-                            <div style="background:var(--bg-card); padding:8px; border-radius:6px; border:1px solid var(--border);">
-                                <div style="font-size:0.7rem; color:var(--text-muted); font-weight:700;">TRAFO A</div>
+                            <div style="background:var(--bg-card); padding:8px; border-radius:6px; border:1px solid var(--border); min-width:0;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
+                                    <span style="font-size:0.7rem; color:var(--text-muted); font-weight:700;">TRAFO A</span>
+                                    <span style="font-size:0.68rem; font-weight:700; color:{{ $r->trafo_a_status === 'Aktif' ? '#10b981' : '#ef4444' }};">● {{ $r->trafo_a_status }}</span>
+                                </div>
                                 <div style="font-weight:700; color:{{ $thA['color'] }}; margin:2px 0;">Max {{ $n($r->maxSuhuTrafoA(), 1) }}°C</div>
                                 <div style="font-size:0.7rem; color:var(--text-secondary);">Ch1: {{ $n($r->trafo_a_suhu_ch1, 1) }} | Ch2: {{ $n($r->trafo_a_suhu_ch2, 1) }} | Ch3: {{ $n($r->trafo_a_suhu_ch3, 1) }}</div>
                             </div>
 
-                            <div style="background:var(--bg-card); padding:8px; border-radius:6px; border:1px solid var(--border);">
-                                <div style="font-size:0.7rem; color:var(--text-muted); font-weight:700;">TRAFO B</div>
+                            <div style="background:var(--bg-card); padding:8px; border-radius:6px; border:1px solid var(--border); min-width:0;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
+                                    <span style="font-size:0.7rem; color:var(--text-muted); font-weight:700;">TRAFO B</span>
+                                    <span style="font-size:0.68rem; font-weight:700; color:{{ $r->trafo_b_status === 'Aktif' ? '#10b981' : '#ef4444' }};">● {{ $r->trafo_b_status }}</span>
+                                </div>
                                 <div style="font-weight:700; color:{{ $thB['color'] }}; margin:2px 0;">Max {{ $n($r->maxSuhuTrafoB(), 1) }}°C</div>
                                 <div style="font-size:0.7rem; color:var(--text-secondary);">Ch1: {{ $n($r->trafo_b_suhu_ch1, 1) }} | Ch2: {{ $n($r->trafo_b_suhu_ch2, 1) }} | Ch3: {{ $n($r->trafo_b_suhu_ch3, 1) }}</div>
                             </div>
                         </div>
 
                         <div style="font-size:0.75rem; color:var(--text-secondary); margin-bottom:10px;">
-                            ❄️ <b>AC:</b> Ruang {{ $n($r->ac_suhu_ruangan, 1) }}°C · Set {{ $n($r->ac_set_point_suhu, 1) }}°C · {{ $r->ac_unit_beroperasi }} Unit
+                            ❄️ <b>AC:</b> Ruang {{ $n($r->ac_suhu_ruangan, 1) }}°C · Set {{ $n($r->ac_set_point_suhu, 1) }}°C · {{ $r->ac_unit_beroperasi }} Unit ({{ $r->ac_mode }})
                         </div>
 
-                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                            <div style="display:flex; gap:6px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <div style="display:flex; gap:6px; flex-wrap:wrap;">
                                 @if($r->trafo_a_foto_tcu)
-                                    <a href="{{ asset('storage/'.$r->trafo_a_foto_tcu) }}" target="_blank" class="btn btn-sm" style="font-size:0.7rem; padding:2px 6px;">📷 TCU A</a>
+                                    <a href="{{ asset('storage/'.$r->trafo_a_foto_tcu) }}" data-lightbox="{{ asset('storage/'.$r->trafo_a_foto_tcu) }}" data-caption="TCU Trafo A — {{ $r->tanggal->format('d/m/Y') }}" class="btn btn-sm" style="font-size:0.7rem; padding:2px 6px;">📷 TCU A</a>
                                 @endif
                                 @if($r->trafo_b_foto_tcu)
-                                    <a href="{{ asset('storage/'.$r->trafo_b_foto_tcu) }}" target="_blank" class="btn btn-sm" style="font-size:0.7rem; padding:2px 6px;">📷 TCU B</a>
+                                    <a href="{{ asset('storage/'.$r->trafo_b_foto_tcu) }}" data-lightbox="{{ asset('storage/'.$r->trafo_b_foto_tcu) }}" data-caption="TCU Trafo B — {{ $r->tanggal->format('d/m/Y') }}" class="btn btn-sm" style="font-size:0.7rem; padding:2px 6px;">📷 TCU B</a>
                                 @endif
                                 @if($r->ac_foto_remote)
-                                    <a href="{{ asset('storage/'.$r->ac_foto_remote) }}" target="_blank" class="btn btn-sm" style="font-size:0.7rem; padding:2px 6px;">📷 AC</a>
+                                    <a href="{{ asset('storage/'.$r->ac_foto_remote) }}" data-lightbox="{{ asset('storage/'.$r->ac_foto_remote) }}" data-caption="Remote AC Ruang Trafo — {{ $r->tanggal->format('d/m/Y') }}" class="btn btn-sm" style="font-size:0.7rem; padding:2px 6px;">📷 AC</a>
                                 @endif
                             </div>
 
-                            <div style="display:flex; gap:6px;">
+                            <div style="display:flex; gap:6px; flex-wrap:wrap;">
                                 <a href="{{ route('public-area.trafo.show', $r) }}" class="btn btn-sm" style="font-size:0.75rem; padding:4px 8px;">Detail</a>
-                                @if($canManage || ($r->user_id === auth()->id() && $r->tanggal->isToday()))
+                                @if($isSuperAdmin)
                                     <a href="{{ route('public-area.trafo.edit', $r) }}" class="btn btn-sm" style="font-size:0.75rem; padding:4px 8px;">Edit</a>
+                                @endif
+                                @if($canManage && $r->needsVerification())
+                                    <form method="POST" action="{{ route('public-area.trafo.verify', $r) }}" style="display:inline;">
+                                        @csrf
+                                        <button type="submit" class="btn btn-sm btn-success" style="font-size:0.75rem; padding:4px 8px;">✓ Verif</button>
+                                    </form>
+                                @endif
+                                @if($isSuperAdmin)
+                                    <form method="POST" action="{{ route('public-area.trafo.destroy', $r) }}" style="display:inline;" onsubmit="return confirm('Hapus permanen logsheet Trafo tanggal {{ $r->tanggal->translatedFormat('d F Y') }}?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-sm btn-danger" style="font-size:0.75rem; padding:4px 8px;">Hapus</button>
+                                    </form>
                                 @endif
                             </div>
                         </div>
                     </div>
                 @endforeach
             </div>
+
+            {{-- Navigasi Paginasi Halaman Bawah --}}
+            <div class="kpr-pagination-bottom" id="trafo-pagination-bottom"></div>
         @endif
     </div>
 </section>
+@endsection
 
-{{-- Script Chart & Bulk Actions --}}
+@push('scripts')
+{{-- Script Chart, Pagination & Bulk Actions --}}
 @if(count($chartLabels) > 0)
     @php
         $chartPayload = $chartDetail ?? [
@@ -892,35 +989,75 @@
 @if($isSuperAdmin)
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            const checkAll = document.getElementById('check-all');
+            const checkAllDesktop = document.getElementById('check-all');
+            const checkAllMobile = document.getElementById('check-all-mobile');
             const itemChecks = document.querySelectorAll('.bulk-item-check');
             const bulkBar = document.getElementById('bulk-actions-bar');
             const countLabel = document.getElementById('bulk-selected-count');
             const btnVerify = document.getElementById('btn-bulk-verify');
             const btnDestroy = document.getElementById('btn-bulk-destroy');
 
-            function updateBulkState() {
-                const checked = Array.from(itemChecks).filter(c => c.checked);
-                if (countLabel) countLabel.textContent = checked.length;
-                if (bulkBar) bulkBar.style.display = checked.length > 0 ? 'inline-flex' : 'none';
-                if (checkAll) {
-                    checkAll.checked = checked.length === itemChecks.length && itemChecks.length > 0;
-                    checkAll.indeterminate = checked.length > 0 && checked.length < itemChecks.length;
-                }
+            function getSelectedIds() {
+                const idSet = new Set();
+                itemChecks.forEach(c => {
+                    if (c.checked) idSet.add(c.value);
+                });
+                return Array.from(idSet);
             }
 
-            if (checkAll) {
-                checkAll.addEventListener('change', function () {
-                    itemChecks.forEach(c => c.checked = checkAll.checked);
-                    updateBulkState();
+            function getTotalRowCount() {
+                const idSet = new Set();
+                itemChecks.forEach(c => idSet.add(c.value));
+                return idSet.size;
+            }
+
+            function updateBulkState() {
+                const selectedIds = getSelectedIds();
+                const totalRows = getTotalRowCount();
+                const count = selectedIds.length;
+
+                if (countLabel) countLabel.textContent = count;
+                if (bulkBar) bulkBar.style.display = count > 0 ? 'inline-flex' : 'none';
+
+                [checkAllDesktop, checkAllMobile].forEach(master => {
+                    if (!master) return;
+                    master.checked = count === totalRows && totalRows > 0;
+                    master.indeterminate = count > 0 && count < totalRows;
                 });
             }
 
-            itemChecks.forEach(c => c.addEventListener('change', updateBulkState));
+            function toggleAllChecks(checked) {
+                itemChecks.forEach(c => {
+                    c.checked = checked;
+                });
+                updateBulkState();
+            }
+
+            if (checkAllDesktop) {
+                checkAllDesktop.addEventListener('change', function () {
+                    toggleAllChecks(this.checked);
+                });
+            }
+            if (checkAllMobile) {
+                checkAllMobile.addEventListener('change', function () {
+                    toggleAllChecks(this.checked);
+                });
+            }
+
+            itemChecks.forEach(c => {
+                c.addEventListener('change', function () {
+                    const rowId = this.value;
+                    const isChecked = this.checked;
+                    document.querySelectorAll(`.bulk-item-check[value="${rowId}"]`).forEach(sibling => {
+                        sibling.checked = isChecked;
+                    });
+                    updateBulkState();
+                });
+            });
 
             if (btnVerify) {
                 btnVerify.addEventListener('click', function () {
-                    const ids = Array.from(itemChecks).filter(c => c.checked).map(c => c.value);
+                    const ids = getSelectedIds();
                     if (!ids.length) return alert('Pilih data terlebih dahulu.');
                     if (!confirm(`Verifikasi ${ids.length} data Logsheet Trafo terpilih?`)) return;
 
@@ -935,7 +1072,7 @@
 
             if (btnDestroy) {
                 btnDestroy.addEventListener('click', function () {
-                    const ids = Array.from(itemChecks).filter(c => c.checked).map(c => c.value);
+                    const ids = getSelectedIds();
                     if (!ids.length) return alert('Pilih data terlebih dahulu.');
                     if (!confirm(`PERINGATAN: Hapus permanen ${ids.length} data Logsheet Trafo terpilih beserta file foto?`)) return;
 
@@ -950,4 +1087,21 @@
         });
     </script>
 @endif
-@endsection
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        if (typeof window.initKprTablePagination === 'function') {
+            window.initKprTablePagination({
+                containerTopId: 'trafo-pagination-top',
+                containerBottomId: 'trafo-pagination-bottom',
+                rowSelector: '.trafo-desktop-table tbody tr.trafo-table-row',
+                cardSelector: '.trafo-mobile-cards .trafo-mobile-card',
+                defaultPerPage: 10,
+                perPageOptions: [10, 20, 30, 'all'],
+                itemName: 'logsheet Trafo',
+                storageKey: 'kpr_trafo_per_page'
+            });
+        }
+    });
+</script>
+@endpush

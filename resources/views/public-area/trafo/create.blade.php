@@ -2,6 +2,7 @@
 
 @php
     $n = fn ($v, $d = 2) => ($v !== null && $v !== '') ? number_format((float)$v, $d, ',', '.') : '';
+    $numVal = fn ($v, $d = 1) => ($v !== null && $v !== '') ? number_format((float)$v, $d, '.', '') : '';
 @endphp
 
 @section('title', ($isEdit ?? false) ? 'Edit Logsheet Trafo' : 'Input Logsheet Trafo')
@@ -144,7 +145,7 @@
                 Pedoman Batas Suhu Operasional Trafo
             </strong>
         </div>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; font-size:0.8rem;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap:10px; font-size:0.8rem;">
             <div style="background:var(--bg-card); border-left:3px solid #ef4444; padding:6px 10px; border-radius:4px;">
                 <b style="color:#ef4444;">TRIP ≥ 135°C</b>: Kondisi Kritis Pemutusan
             </div>
@@ -171,7 +172,7 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('public-area.trafo.store') }}" enctype="multipart/form-data" class="form-offline-pa-trafo" data-offline-type="public_area_trafo" data-meter-label="Trafo" data-target-redirect="{{ route('public-area.trafo.index') }}">
+    <form method="POST" action="{{ route('public-area.trafo.store') }}" enctype="multipart/form-data" class="form-offline-pa-trafo" data-offline-type="public_area_trafo" data-meter-label="Trafo" data-is-edit="{{ ($isEdit ?? false) ? '1' : '0' }}" data-target-redirect="{{ route('public-area.trafo.index') }}">
         @csrf
 
         {{-- Tanggal Pencatatan --}}
@@ -212,25 +213,25 @@
                 <label style="font-size:0.8rem; font-weight:700; color:var(--text-secondary); text-transform:uppercase; display:block; margin-bottom:8px;">
                     Suhu Kumparan / Winding (°C) <span style="color:#ef4444;">*</span>
                 </label>
-                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:12px;">
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap:12px;">
                     <div>
                         <span style="font-size:0.75rem; color:var(--text-muted); font-weight:600;">Channel 1 (Phase R)</span>
                         <div style="position:relative; margin-top:4px;">
-                            <input type="number" step="0.1" name="trafo_a_suhu_ch1" id="trafo_a_ch1" class="input input-temp-a" value="{{ old('trafo_a_suhu_ch1', $n($reading->trafo_a_suhu_ch1, 1)) }}" placeholder="0.0" style="width:100%; padding-right:45px; font-size:1.1rem; font-weight:700;" required>
+                            <input type="number" step="0.1" name="trafo_a_suhu_ch1" id="trafo_a_ch1" class="input input-temp-a" value="{{ old('trafo_a_suhu_ch1', $numVal($reading->trafo_a_suhu_ch1, 1)) }}" placeholder="0.0" style="width:100%; padding-right:45px; font-size:1.1rem; font-weight:700;" required>
                             <span style="position:absolute; right:12px; top:50%; transform:translateY(-50%); color:var(--text-muted); font-weight:700; pointer-events:none;">°C</span>
                         </div>
                     </div>
                     <div>
                         <span style="font-size:0.75rem; color:var(--text-muted); font-weight:600;">Channel 2 (Phase S)</span>
                         <div style="position:relative; margin-top:4px;">
-                            <input type="number" step="0.1" name="trafo_a_suhu_ch2" id="trafo_a_ch2" class="input input-temp-a" value="{{ old('trafo_a_suhu_ch2', $n($reading->trafo_a_suhu_ch2, 1)) }}" placeholder="0.0" style="width:100%; padding-right:45px; font-size:1.1rem; font-weight:700;" required>
+                            <input type="number" step="0.1" name="trafo_a_suhu_ch2" id="trafo_a_ch2" class="input input-temp-a" value="{{ old('trafo_a_suhu_ch2', $numVal($reading->trafo_a_suhu_ch2, 1)) }}" placeholder="0.0" style="width:100%; padding-right:45px; font-size:1.1rem; font-weight:700;" required>
                             <span style="position:absolute; right:12px; top:50%; transform:translateY(-50%); color:var(--text-muted); font-weight:700; pointer-events:none;">°C</span>
                         </div>
                     </div>
                     <div>
                         <span style="font-size:0.75rem; color:var(--text-muted); font-weight:600;">Channel 3 (Phase T)</span>
                         <div style="position:relative; margin-top:4px;">
-                            <input type="number" step="0.1" name="trafo_a_suhu_ch3" id="trafo_a_ch3" class="input input-temp-a" value="{{ old('trafo_a_suhu_ch3', $n($reading->trafo_a_suhu_ch3, 1)) }}" placeholder="0.0" style="width:100%; padding-right:45px; font-size:1.1rem; font-weight:700;" required>
+                            <input type="number" step="0.1" name="trafo_a_suhu_ch3" id="trafo_a_ch3" class="input input-temp-a" value="{{ old('trafo_a_suhu_ch3', $numVal($reading->trafo_a_suhu_ch3, 1)) }}" placeholder="0.0" style="width:100%; padding-right:45px; font-size:1.1rem; font-weight:700;" required>
                             <span style="position:absolute; right:12px; top:50%; transform:translateY(-50%); color:var(--text-muted); font-weight:700; pointer-events:none;">°C</span>
                         </div>
                     </div>
@@ -238,7 +239,7 @@
             </div>
 
             {{-- Operational Parameters Trafo A --}}
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; margin-bottom:18px;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap:16px; margin-bottom:18px;">
                 {{-- Status Trafo --}}
                 <div>
                     <label style="font-size:0.78rem; font-weight:700; color:var(--text-secondary); text-transform:uppercase; display:block; margin-bottom:6px;">
@@ -304,7 +305,7 @@
             </div>
 
             {{-- Foto TCU Trafo A & Others --}}
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:16px;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap:16px;">
                 {{-- Upload Foto TCU Trafo A --}}
                 <div>
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
@@ -371,25 +372,25 @@
                 <label style="font-size:0.8rem; font-weight:700; color:var(--text-secondary); text-transform:uppercase; display:block; margin-bottom:8px;">
                     Suhu Kumparan / Winding (°C) <span style="color:#ef4444;">*</span>
                 </label>
-                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:12px;">
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap:12px;">
                     <div>
                         <span style="font-size:0.75rem; color:var(--text-muted); font-weight:600;">Channel 1 (Phase R)</span>
                         <div style="position:relative; margin-top:4px;">
-                            <input type="number" step="0.1" name="trafo_b_suhu_ch1" id="trafo_b_ch1" class="input input-temp-b" value="{{ old('trafo_b_suhu_ch1', $n($reading->trafo_b_suhu_ch1, 1)) }}" placeholder="0.0" style="width:100%; padding-right:45px; font-size:1.1rem; font-weight:700;" required>
+                            <input type="number" step="0.1" name="trafo_b_suhu_ch1" id="trafo_b_ch1" class="input input-temp-b" value="{{ old('trafo_b_suhu_ch1', $numVal($reading->trafo_b_suhu_ch1, 1)) }}" placeholder="0.0" style="width:100%; padding-right:45px; font-size:1.1rem; font-weight:700;" required>
                             <span style="position:absolute; right:12px; top:50%; transform:translateY(-50%); color:var(--text-muted); font-weight:700; pointer-events:none;">°C</span>
                         </div>
                     </div>
                     <div>
                         <span style="font-size:0.75rem; color:var(--text-muted); font-weight:600;">Channel 2 (Phase S)</span>
                         <div style="position:relative; margin-top:4px;">
-                            <input type="number" step="0.1" name="trafo_b_suhu_ch2" id="trafo_b_ch2" class="input input-temp-b" value="{{ old('trafo_b_suhu_ch2', $n($reading->trafo_b_suhu_ch2, 1)) }}" placeholder="0.0" style="width:100%; padding-right:45px; font-size:1.1rem; font-weight:700;" required>
+                            <input type="number" step="0.1" name="trafo_b_suhu_ch2" id="trafo_b_ch2" class="input input-temp-b" value="{{ old('trafo_b_suhu_ch2', $numVal($reading->trafo_b_suhu_ch2, 1)) }}" placeholder="0.0" style="width:100%; padding-right:45px; font-size:1.1rem; font-weight:700;" required>
                             <span style="position:absolute; right:12px; top:50%; transform:translateY(-50%); color:var(--text-muted); font-weight:700; pointer-events:none;">°C</span>
                         </div>
                     </div>
                     <div>
                         <span style="font-size:0.75rem; color:var(--text-muted); font-weight:600;">Channel 3 (Phase T)</span>
                         <div style="position:relative; margin-top:4px;">
-                            <input type="number" step="0.1" name="trafo_b_suhu_ch3" id="trafo_b_ch3" class="input input-temp-b" value="{{ old('trafo_b_suhu_ch3', $n($reading->trafo_b_suhu_ch3, 1)) }}" placeholder="0.0" style="width:100%; padding-right:45px; font-size:1.1rem; font-weight:700;" required>
+                            <input type="number" step="0.1" name="trafo_b_suhu_ch3" id="trafo_b_ch3" class="input input-temp-b" value="{{ old('trafo_b_suhu_ch3', $numVal($reading->trafo_b_suhu_ch3, 1)) }}" placeholder="0.0" style="width:100%; padding-right:45px; font-size:1.1rem; font-weight:700;" required>
                             <span style="position:absolute; right:12px; top:50%; transform:translateY(-50%); color:var(--text-muted); font-weight:700; pointer-events:none;">°C</span>
                         </div>
                     </div>
@@ -397,7 +398,7 @@
             </div>
 
             {{-- Operational Parameters Trafo B --}}
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; margin-bottom:18px;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap:16px; margin-bottom:18px;">
                 {{-- Status Trafo B --}}
                 <div>
                     <label style="font-size:0.78rem; font-weight:700; color:var(--text-secondary); text-transform:uppercase; display:block; margin-bottom:6px;">
@@ -463,7 +464,7 @@
             </div>
 
             {{-- Foto TCU Trafo B & Others --}}
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:16px;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap:16px;">
                 {{-- Upload Foto TCU Trafo B --}}
                 <div>
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
@@ -523,7 +524,7 @@
             </div>
 
             {{-- Status, Mode, dan Jumlah Unit AC --}}
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; margin-bottom:18px;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap:16px; margin-bottom:18px;">
                 {{-- Status AC Ruangan --}}
                 <div>
                     <label style="font-size:0.78rem; font-weight:700; color:var(--text-secondary); text-transform:uppercase; display:block; margin-bottom:6px;">
@@ -583,13 +584,13 @@
             </div>
 
             {{-- Set Point Suhu & Suhu Ruangan --}}
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:16px; margin-bottom:18px;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap:16px; margin-bottom:18px;">
                 <div>
                     <label style="font-size:0.78rem; font-weight:700; color:var(--text-secondary); text-transform:uppercase; display:block; margin-bottom:6px;">
                         Set Point Temperature AC (°C) <span style="color:#ef4444;">*</span>
                     </label>
                     <div style="position:relative;">
-                        <input type="number" step="0.5" name="ac_set_point_suhu" class="input" value="{{ old('ac_set_point_suhu', $n($reading->ac_set_point_suhu, 1)) }}" placeholder="Contoh: 20.0" style="width:100%; padding-right:45px; font-size:1.05rem; font-weight:700;" required>
+                        <input type="number" step="0.5" name="ac_set_point_suhu" class="input" value="{{ old('ac_set_point_suhu', $numVal($reading->ac_set_point_suhu, 1)) }}" placeholder="Contoh: 20.0" style="width:100%; padding-right:45px; font-size:1.05rem; font-weight:700;" required>
                         <span style="position:absolute; right:12px; top:50%; transform:translateY(-50%); color:var(--text-muted); font-weight:700; pointer-events:none;">°C</span>
                     </div>
                 </div>
@@ -599,14 +600,14 @@
                         Suhu Aktual Ruangan (°C) <span style="color:#ef4444;">*</span>
                     </label>
                     <div style="position:relative;">
-                        <input type="number" step="0.1" name="ac_suhu_ruangan" class="input" value="{{ old('ac_suhu_ruangan', $n($reading->ac_suhu_ruangan, 1)) }}" placeholder="Contoh: 24.5" style="width:100%; padding-right:45px; font-size:1.05rem; font-weight:700;" required>
+                        <input type="number" step="0.1" name="ac_suhu_ruangan" class="input" value="{{ old('ac_suhu_ruangan', $numVal($reading->ac_suhu_ruangan, 1)) }}" placeholder="Contoh: 24.5" style="width:100%; padding-right:45px; font-size:1.05rem; font-weight:700;" required>
                         <span style="position:absolute; right:12px; top:50%; transform:translateY(-50%); color:var(--text-muted); font-weight:700; pointer-events:none;">°C</span>
                     </div>
                 </div>
             </div>
 
             {{-- Foto Remote AC & Others AC --}}
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:16px;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap:16px;">
                 {{-- Upload Foto Remote AC --}}
                 <div>
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">

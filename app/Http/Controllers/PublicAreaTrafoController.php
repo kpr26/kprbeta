@@ -236,9 +236,9 @@ class PublicAreaTrafoController extends Controller
         }
 
         $existing = PublicAreaTrafoReading::whereDate('tanggal', $targetDate)->first();
-        if ($existing && ! $canManage && auth()->user()->role === 'teknisi') {
+        if ($existing && ! auth()->user()->isSuperAdmin()) {
             return redirect()->route('public-area.trafo.show', $existing)
-                ->with('status', 'Logsheet Trafo tanggal ini sudah dicatat.');
+                ->with('status', 'Logsheet Trafo tanggal ini sudah dicatat. Hanya Super Admin yang dapat mengubah data yang sudah tersimpan.');
         }
 
         $reading = $existing ?? new PublicAreaTrafoReading(['tanggal' => $targetDate]);
@@ -307,6 +307,15 @@ class PublicAreaTrafoController extends Controller
         ];
 
         $existing = PublicAreaTrafoReading::whereDate('tanggal', $targetDate)->first();
+
+        if ($existing && ! auth()->user()->isSuperAdmin()) {
+            $msg = 'Data logsheet Trafo tanggal ini sudah dicatat. Hanya Super Admin yang dapat mengubah data yang sudah tersimpan.';
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['status' => 'error', 'message' => $msg], 403);
+            }
+
+            abort(403, $msg);
+        }
 
         // Foto TCU A, B, dan Remote AC wajib diisi jika baru (belum pernah ada foto tersimpan)
         if (! $existing || ! $existing->trafo_a_foto_tcu) {
@@ -398,6 +407,7 @@ class PublicAreaTrafoController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Data Logsheet Trafo berhasil disimpan.',
+                'target'  => route('public-area.trafo.index'),
                 'data'    => $reading,
             ]);
         }
@@ -421,20 +431,15 @@ class PublicAreaTrafoController extends Controller
     }
 
     /**
-     * Form Edit Logsheet Trafo
+     * Form Edit Logsheet Trafo (Khusus Super Admin)
      */
     public function edit(PublicAreaTrafoReading $reading): View|RedirectResponse
     {
         $this->checkGmAccess();
 
-        $canManage = auth()->user()->isSuperAdmin() || auth()->user()->isSupervisor() || auth()->user()->isAdmin();
-        $isOwnerToday = $reading->user_id === auth()->id() && $reading->tanggal->isToday();
+        abort_unless(auth()->user()->isSuperAdmin(), 403, 'Hanya Super Admin yang memiliki hak akses untuk mengedit hasil logsheet.');
 
-        if (! $canManage && ! $isOwnerToday) {
-            return redirect()->route('public-area.trafo.index')
-                ->with('warning', 'Anda tidak memiliki hak akses untuk mengedit logsheet ini.');
-        }
-
+        $canManage = true;
         $prevReading = PublicAreaTrafoReading::whereDate('tanggal', '<', $reading->tanggal)->latest('tanggal')->first();
 
         return view('public-area.trafo.create', [
@@ -447,10 +452,13 @@ class PublicAreaTrafoController extends Controller
     }
 
     /**
-     * Update Data Logsheet Trafo
+     * Update Data Logsheet Trafo (Khusus Super Admin)
      */
     public function update(Request $request, PublicAreaTrafoReading $reading): JsonResponse|RedirectResponse
     {
+        $this->checkGmAccess();
+        abort_unless(auth()->user()->isSuperAdmin(), 403, 'Hanya Super Admin yang memiliki hak akses untuk mengedit hasil logsheet.');
+
         return $this->store($request);
     }
 
@@ -520,16 +528,13 @@ class PublicAreaTrafoController extends Controller
     }
 
     /**
-     * Hapus Data Logsheet Trafo beserta File Foto
+     * Hapus Data Logsheet Trafo beserta File Foto (Khusus Super Admin)
      */
     public function destroy(PublicAreaTrafoReading $reading): RedirectResponse
     {
         $this->checkGmAccess();
 
-        $canManage = auth()->user()->isSuperAdmin() || auth()->user()->isAdmin();
-        if (! $canManage) {
-            return back()->with('warning', 'Anda tidak memiliki hak untuk menghapus data logsheet.');
-        }
+        abort_unless(auth()->user()->isSuperAdmin(), 403, 'Hanya Super Admin yang memiliki hak untuk menghapus data logsheet.');
 
         $tgl = $reading->tanggal->translatedFormat('d F Y');
 

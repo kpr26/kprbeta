@@ -482,7 +482,7 @@
 
                 if (response.ok) {
                     const res = await response.json();
-                    window.location.href = res.target || '/logsheet/hub';
+                    window.location.href = res.target || form.dataset.targetRedirect || '/logsheet/hub';
                     return;
                 } else if (response.status === 422) {
                     // Validasi form gagal dari server
@@ -584,6 +584,29 @@
                 alert('Foto fisik KWh meter public area wajib dilampirkan.');
                 return;
             }
+        } else if (type === 'public_area_trafo') {
+            const reqNums = [
+                'trafo_a_suhu_ch1', 'trafo_a_suhu_ch2', 'trafo_a_suhu_ch3',
+                'trafo_b_suhu_ch1', 'trafo_b_suhu_ch2', 'trafo_b_suhu_ch3',
+                'ac_set_point_suhu', 'ac_suhu_ruangan'
+            ];
+            for (const name of reqNums) {
+                const inp = form.querySelector(`[name="${name}"]`);
+                if (!inp || inp.value === '') {
+                    alert('Semua data suhu Trafo A, Trafo B, Set Point AC, dan Suhu Ruangan AC wajib diisi.');
+                    return;
+                }
+            }
+
+            if (form.dataset.isEdit !== '1') {
+                const fotoA = form.querySelector('[name="trafo_a_foto_tcu"]');
+                const fotoB = form.querySelector('[name="trafo_b_foto_tcu"]');
+                const fotoAc = form.querySelector('[name="ac_foto_remote"]');
+                if (!fotoA?.files?.[0] || !fotoB?.files?.[0] || !fotoAc?.files?.[0]) {
+                    alert('Foto TCU Trafo A, Foto TCU Trafo B, dan Foto Remote AC wajib dilampirkan.');
+                    return;
+                }
+            }
         }
 
         // Ambil data form
@@ -673,8 +696,11 @@
             '/logsheet-public-area/electricity/input'
         ];
         urls.forEach(url => {
-            fetch(url, { credentials: 'same-origin', cache: 'force-cache' })
-                .catch(() => {});
+            fetch(url, {
+                credentials: 'same-origin',
+                cache: 'no-cache',
+                headers: { 'Accept': 'text/html' }
+            }).catch(() => {});
         });
     }
 

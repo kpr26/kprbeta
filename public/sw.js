@@ -1,5 +1,5 @@
 /* KPR Beta PWA Service Worker */
-const CACHE_NAME = 'kprbeta-logsheet-v8';
+const CACHE_NAME = 'kprbeta-logsheet-v9';
 
 const STATIC_ASSETS = [
   '/',
@@ -15,7 +15,9 @@ const STATIC_ASSETS = [
   '/screenshots/screenshot-desktop.png',
   '/screenshots/screenshot-mobile.png',
   '/favicon.ico',
-  'https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap'
+  'https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap',
+  'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',
+  'https://cdn.jsdelivr.net/npm/apexcharts'
 ];
 
 // Install: Cache static app shell with resilient error handling
@@ -57,12 +59,26 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Handle navigation requests (HTML pages)
-  if (req.mode === 'navigate' || (req.headers.get('accept') && req.headers.get('accept').includes('text/html'))) {
+  // Handle navigation & dynamic HTML requests (always Network-First when online)
+  let urlObj = null;
+  try {
+    urlObj = new URL(req.url);
+  } catch (e) {}
+
+  const isSameOrigin = urlObj ? urlObj.origin === self.location.origin : false;
+  const isStaticAsset = urlObj
+    ? /\.(css|js|png|jpe?g|webp|gif|svg|ico|woff2?|ttf|eot|json|map)$/i.test(urlObj.pathname)
+    : false;
+  const isHtmlRequest = req.mode === 'navigate'
+    || (req.headers.get('accept') && req.headers.get('accept').includes('text/html'))
+    || (isSameOrigin && !isStaticAsset);
+
+  if (isHtmlRequest) {
     event.respondWith(
       fetch(req).then((networkRes) => {
-        // If network returns 200 OK HTML response, cache it for offline viewing
-        if (networkRes && networkRes.status === 200) {
+        // Only cache unredirected 200 OK HTML responses for offline fallback
+        const contentType = networkRes.headers ? (networkRes.headers.get('content-type') || '') : '';
+        if (networkRes && networkRes.status === 200 && !networkRes.redirected && contentType.includes('text/html')) {
           const resClone = networkRes.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, resClone));
         }
@@ -75,15 +91,12 @@ self.addEventListener('fetch', (event) => {
         }
 
         // 2. Try matching without query string if any
-        try {
-          const urlObj = new URL(req.url);
+        if (urlObj) {
           const cleanUrl = urlObj.origin + urlObj.pathname;
           const cachedClean = await caches.match(cleanUrl);
           if (cachedClean) {
             return cachedClean;
           }
-        } catch (e) {
-          // ignore url parse error
         }
 
         // 3. Try the dedicated offline fallback page
@@ -105,11 +118,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets (CSS, JS, Fonts, Images): Cache-first with stale-while-revalidate
+  // Static assets (CSS, JS, Fonts, Chart CDN, Images): Stale-while-revalidate
   event.respondWith(
     caches.match(req).then((cached) => {
       const fetchPromise = fetch(req).then((networkRes) => {
-        if (networkRes && networkRes.status === 200 && networkRes.type === 'basic') {
+        const isCacheableOrigin = networkRes.type === 'basic'
+          || (urlObj && urlObj.hostname === 'cdn.jsdelivr.net');
+        if (networkRes && networkRes.status === 200 && isCacheableOrigin) {
           const resClone = networkRes.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, resClone));
         }
