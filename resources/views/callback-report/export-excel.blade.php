@@ -2,6 +2,7 @@
     $firstDivision = 'Kempinski Private Residences';
     $firstDept = 'E&M';
     $worksTitle = $brandMeta['works_title'] ?? 'WORKS : ELEVATOR KEMPINSKI RESIDENCE (SCHINDLER & HYUNDAI)';
+    $vendorPicHeader = $brandMeta['pic_column_label'] ?? 'PIC BSL / Hyundai';
     $jakartaDate = 'Jakarta, ' . $endOfPeriodDate->day . ' ' . $endOfPeriodDate->locale('en')->format('F Y');
     $fmtTime = fn (?string $t) => $t ? str_replace(':', '.', substr($t, 0, 5)) : '';
     $fmtDate = fn ($d) => $d ? $d->format('d/m/Y') : '';
@@ -55,7 +56,7 @@
         <th style="width:110px;">Date of Repair Completion</th>
         <th style="width:280px;">Type of Corrective Action</th>
         <th style="width:110px;">PIC KPR</th>
-        <th style="width:110px;">PIC BSL</th>
+        <th style="width:110px;">{{ $vendorPicHeader }}</th>
         <th style="width:95px;">Picture 1</th>
         <th style="width:95px;">Picture 2</th>
         <th style="width:95px;">Picture 3</th>

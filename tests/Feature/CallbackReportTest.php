@@ -277,6 +277,7 @@ class CallbackReportTest extends TestCase
         $this->assertSame(count($sst->si), (int) $sst['uniqueCount']);
         $this->assertStringContainsString('CORRECTIVE MAINTENANCE LOG', $sstXml);
         $this->assertStringContainsString('BRP 01', $sstXml);
+        $this->assertStringContainsString('PIC Hyundai', $sstXml);
 
         // 3. Bulk upload Excel generated via ExcelReaderService
         $xlsxBinary = app(ExcelReaderService::class)->generateCallbackTemplateXlsx('schindler', 2026, 11);
@@ -327,6 +328,8 @@ class CallbackReportTest extends TestCase
         foreach (['BRP 01', 'BRP 02', 'BRP 03'] as $unit) {
             $hyForm->assertSee('value="' . $unit . '"', false);
         }
+        $hyForm->assertSee('>PIC Hyundai</label>', false);
+        $hyForm->assertDontSee('PIC BSL / Vendor Hyundai');
         foreach (['HLP - A', 'HLP - B', 'HLS - 1', 'HLS - 2', 'Service Lift Hyundai', 'BRS'] as $removedUnit) {
             $hyForm->assertDontSee('value="' . $removedUnit . '"', false);
         }
@@ -444,6 +447,23 @@ class CallbackReportTest extends TestCase
         ] as $expectedPdfText) {
             $pdfRes->assertSee($expectedPdfText);
         }
+        // Pastikan ekspor Hyundai menampilkan kolom PIC Hyundai pada XLS & PDF
+        ElevatorCallback::create([
+            'user_id' => $spv->id,
+            'updated_by' => $spv->id,
+            'brand' => 'hyundai',
+            'category' => 'BREAKDOWNS',
+            'date_of_breakdown' => '2026-11-12',
+            'elevator_unit' => 'BRP 01',
+            'description_of_malfunction' => 'Sensor pintu Hyundai',
+            'pic_bsl' => 'Teknisi Hyundai',
+        ]);
+
+        $hyXls = $this->actingAs($spv)->get(route('callback-report.excel', ['brand' => 'hyundai', 'periode' => '2026-11']));
+        $hyXls->assertOk()->assertSee('PIC Hyundai')->assertDontSee('>PIC BSL<', false);
+
+        $hyPdf = $this->actingAs($spv)->get(route('callback-report.pdf', ['brand' => 'hyundai', 'periode' => '2026-11']));
+        $hyPdf->assertOk()->assertSee('PIC Hyundai')->assertDontSee('<th>PIC BSL</th>', false);
     }
 
     public function test_summary_executive_renders_charts_and_separate_tables_per_brand_and_unit(): void

@@ -433,10 +433,10 @@
             </div>
 
             <div class="field">
-                <label for="pic_bsl" id="labelPicBsl">PIC BSL (Berca Schindler / Vendor)</label>
+                <label for="pic_bsl" id="labelPicBsl">{{ $currentBrand === 'hyundai' ? 'PIC Hyundai' : 'PIC BSL' }}</label>
                 <input type="text" id="pic_bsl" name="pic_bsl" class="input"
                     value="{{ old('pic_bsl', $callback->pic_bsl) }}"
-                    placeholder="Nama teknisi BSL / Hyundai">
+                    placeholder="{{ $currentBrand === 'hyundai' ? 'Nama teknisi Hyundai' : 'Nama teknisi BSL' }}">
                 @error('pic_bsl')<p class="err">{{ $message }}</p>@enderror
             </div>
         </div>
@@ -540,7 +540,12 @@ function onCbBrandChange(brandKey) {
 
     const picLabel = document.getElementById('labelPicBsl');
     if (picLabel) {
-        picLabel.textContent = brandKey === 'hyundai' ? 'PIC BSL / Vendor Hyundai' : 'PIC BSL (Berca Schindler)';
+        picLabel.textContent = brandKey === 'hyundai' ? 'PIC Hyundai' : 'PIC BSL';
+    }
+
+    const picInput = document.getElementById('pic_bsl');
+    if (picInput) {
+        picInput.placeholder = brandKey === 'hyundai' ? 'Nama teknisi Hyundai' : 'Nama teknisi BSL';
     }
 }
 

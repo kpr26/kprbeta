@@ -743,6 +743,8 @@ class ExcelReaderService
             $strCell('L', 5, $validUnitsHint, 0) .
             '</row>';
 
+        $vendorPicCol = $brand === 'hyundai' ? 'PIC Hyundai' : 'PIC BSL';
+
         // Row 6 Header 16 Kolom A..P
         $headers = [
             'A' => 'No',
@@ -757,7 +759,7 @@ class ExcelReaderService
             'J' => 'Date of Repair Completion',
             'K' => 'Type of Corrective Action',
             'L' => 'PIC KPR',
-            'M' => 'PIC BSL',
+            'M' => $vendorPicCol,
             'N' => 'Picture 1',
             'O' => 'Picture 2',
             'P' => 'Picture 3',

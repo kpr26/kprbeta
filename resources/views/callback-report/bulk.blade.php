@@ -137,7 +137,7 @@
 
             <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border); font-size:0.78rem; color:var(--text-secondary); line-height:1.55;">
                 <strong style="color:var(--text-primary); display:block; margin-bottom:4px;">Format Kolom yang Didukung:</strong>
-                A: No · B: No. Ticket · C: Date of Breakdown (boleh tanggal lengkap atau angka hari spt <code>11</code>, <code>16</code>) · D: Elevator · E: Description of Malfunction · F: Indicator At Panel · G: Error Code · H: Time Out of Service · I: Time of Return to Service · J: Date of Repair Completion · K: Type of Corrective Action · L: PIC KPR · M: PIC BSL.
+                A: No · B: No. Ticket · C: Date of Breakdown (boleh tanggal lengkap atau angka hari spt <code>11</code>, <code>16</code>) · D: Elevator · E: Description of Malfunction · F: Indicator At Panel · G: Error Code · H: Time Out of Service · I: Time of Return to Service · J: Date of Repair Completion · K: Type of Corrective Action · L: PIC KPR · M: PIC BSL / PIC Hyundai.
             </div>
         </div>
 

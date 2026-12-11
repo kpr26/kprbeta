@@ -171,7 +171,7 @@
             <div class="val">{{ $callback->pic_kpr ?: '—' }}</div>
         </div>
         <div class="cb-detail-box">
-            <div class="lbl">PIC BSL / Vendor</div>
+            <div class="lbl">{{ $callback->brand === 'hyundai' ? 'PIC Hyundai' : 'PIC BSL' }}</div>
             <div class="val">{{ $callback->pic_bsl ?: '—' }}</div>
         </div>
     </div>

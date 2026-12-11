@@ -841,7 +841,7 @@ class CallbackReportController extends Controller
                 $colMap['action'] = $idx;
             } elseif (str_contains($h, 'pic kpr')) {
                 $colMap['pic_kpr'] = $idx;
-            } elseif (str_contains($h, 'pic bsl') || str_contains($h, 'pic vendor')) {
+            } elseif (str_contains($h, 'pic bsl') || str_contains($h, 'pic hyundai') || str_contains($h, 'pic vendor')) {
                 $colMap['pic_bsl'] = $idx;
             } elseif (str_contains($h, 'category') || str_contains($h, 'kategori')) {
                 $colMap['category'] = $idx;

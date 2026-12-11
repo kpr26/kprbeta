@@ -480,7 +480,7 @@
                         <th style="min-width:84px;">Date of Repair<br>Completion</th>
                         <th style="min-width:190px;">Type of Corrective<br>Action</th>
                         <th style="min-width:85px;">PIC KPR</th>
-                        <th style="min-width:85px;">PIC BSL</th>
+                        <th style="min-width:85px;">{{ $activeBrandMeta['pic_column_label'] ?? 'PIC BSL / Hyundai' }}</th>
                         <th style="min-width:132px;">Picture 1 – 3</th>
                         <th style="min-width:{{ $canManage ? '138px' : '64px' }};">Aksi</th>
                     </tr>
@@ -657,7 +657,7 @@
 
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding-top:8px; border-top:1px solid var(--border);">
                     <div style="font-size:0.74rem; color:var(--text-muted);">
-                        PIC KPR: <b>{{ $row->pic_kpr ?: '—' }}</b> &middot; BSL: <b>{{ $row->pic_bsl ?: '—' }}</b>
+                        PIC KPR: <b>{{ $row->pic_kpr ?: '—' }}</b> &middot; {{ $row->brand === 'hyundai' ? 'PIC Hyundai' : 'BSL' }}: <b>{{ $row->pic_bsl ?: '—' }}</b>
                     </div>
                     <div style="display:flex; gap:6px;">
                         <a href="{{ route('callback-report.show', $row) }}" class="btn btn-sm" style="font-size:0.74rem; padding:5px 10px;">Detail</a>
