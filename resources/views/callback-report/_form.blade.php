@@ -4,6 +4,8 @@
     $isEditMode = $callback->exists;
     $dateBreakdownVal = old('date_of_breakdown', $callback->date_of_breakdown?->format('Y-m-d') ?? today()->toDateString());
     $dateRepairVal = old('date_of_repair_completion', $callback->date_of_repair_completion?->format('Y-m-d') ?? $dateBreakdownVal);
+    $timeOutVal = \App\Services\ExcelReaderService::parseTime(old('time_out_of_service', $callback->time_out_of_service)) ?? '';
+    $timeReturnVal = \App\Services\ExcelReaderService::parseTime(old('time_of_return_to_service', $callback->time_of_return_to_service)) ?? '';
     $brandsJson = collect($brands)->mapWithKeys(fn ($meta, $key) => [
         $key => [
             'label'         => $meta['label'],
@@ -220,6 +222,29 @@
     border-color: var(--accent);
     color: var(--accent);
 }
+.cb-time-quick-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+}
+.cb-time-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 99px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all var(--transition);
+}
+.cb-time-chip:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
 </style>
 @endpush
 
@@ -358,21 +383,31 @@
 
             <div class="field">
                 <label for="time_out_of_service">Time Out of Service</label>
-                <input type="text" id="time_out_of_service" name="time_out_of_service" class="input"
-                    value="{{ old('time_out_of_service', $callback->time_out_of_service) }}"
-                    placeholder="Contoh: 16.00 atau 16:00"
-                    oninput="updateCbDurationPreview()">
-                <p class="hint">Format jam 24j (`HH:MM` atau `HH.MM`).</p>
+                <input type="time" id="time_out_of_service" name="time_out_of_service" class="input" step="60"
+                    value="{{ $timeOutVal }}"
+                    onchange="updateCbDurationPreview()" oninput="updateCbDurationPreview()">
+                <div class="cb-time-quick-row">
+                    <button type="button" class="cb-time-chip" onclick="setCbTimeNow('time_out_of_service')">Sekarang</button>
+                    <button type="button" class="cb-time-chip" onclick="openCbTimePicker('time_out_of_service')">Pilih Jam</button>
+                    <button type="button" class="cb-time-chip" onclick="clearCbTime('time_out_of_service')">Kosongkan</button>
+                </div>
+                <p class="hint">Format otomatis 24 jam (HH:MM) — seragam saat diekspor.</p>
                 @error('time_out_of_service')<p class="err">{{ $message }}</p>@enderror
             </div>
 
             <div class="field">
                 <label for="time_of_return_to_service">Time of Return to Service</label>
-                <input type="text" id="time_of_return_to_service" name="time_of_return_to_service" class="input"
-                    value="{{ old('time_of_return_to_service', $callback->time_of_return_to_service) }}"
-                    placeholder="Contoh: 18.42 atau 18:42"
-                    oninput="updateCbDurationPreview()">
-                <p class="hint">Jam unit kembali beroperasi normal.</p>
+                <input type="time" id="time_of_return_to_service" name="time_of_return_to_service" class="input" step="60"
+                    value="{{ $timeReturnVal }}"
+                    onchange="updateCbDurationPreview()" oninput="updateCbDurationPreview()">
+                <div class="cb-time-quick-row">
+                    <button type="button" class="cb-time-chip" onclick="addCbReturnOffset(15)">+15m</button>
+                    <button type="button" class="cb-time-chip" onclick="addCbReturnOffset(30)">+30m</button>
+                    <button type="button" class="cb-time-chip" onclick="addCbReturnOffset(60)">+1j</button>
+                    <button type="button" class="cb-time-chip" onclick="setCbTimeNow('time_of_return_to_service')">Sekarang</button>
+                    <button type="button" class="cb-time-chip" onclick="clearCbTime('time_of_return_to_service')">Kosongkan</button>
+                </div>
+                <p class="hint">Pilih cepat durasi dari Time Out atau ketuk jam sekarang.</p>
                 @error('time_of_return_to_service')<p class="err">{{ $message }}</p>@enderror
             </div>
 
@@ -562,6 +597,66 @@ function syncCompletionDateIfEmpty() {
     if (bd && comp && (!comp.value || comp.value < bd.value)) {
         comp.value = bd.value;
     }
+}
+
+function padCb2(n) {
+    return String(n).padStart(2, '0');
+}
+
+function setCbTimeNow(fieldId) {
+    const el = document.getElementById(fieldId);
+    if (!el) return;
+    const now = new Date();
+    el.value = padCb2(now.getHours()) + ':' + padCb2(now.getMinutes());
+    updateCbDurationPreview();
+}
+
+function clearCbTime(fieldId) {
+    const el = document.getElementById(fieldId);
+    if (!el) return;
+    el.value = '';
+    updateCbDurationPreview();
+}
+
+function openCbTimePicker(fieldId) {
+    const el = document.getElementById(fieldId);
+    if (!el) return;
+    el.focus();
+    if (typeof el.showPicker === 'function') {
+        try {
+            el.showPicker();
+        } catch (e) {}
+    }
+}
+
+function addCbReturnOffset(offsetMins) {
+    const outEl = document.getElementById('time_out_of_service');
+    const retEl = document.getElementById('time_of_return_to_service');
+    const bdEl = document.getElementById('date_of_breakdown');
+    const compEl = document.getElementById('date_of_repair_completion');
+    if (!retEl) return;
+
+    let baseMins = parseCbTimeToMinutes(outEl?.value);
+    if (baseMins === null) {
+        const now = new Date();
+        baseMins = now.getHours() * 60 + now.getMinutes();
+        if (outEl) {
+            outEl.value = padCb2(now.getHours()) + ':' + padCb2(now.getMinutes());
+        }
+    }
+
+    const totalMins = baseMins + offsetMins;
+    const dayOffset = Math.floor(totalMins / 1440);
+    const wrappedMins = totalMins % 1440;
+    retEl.value = padCb2(Math.floor(wrappedMins / 60)) + ':' + padCb2(wrappedMins % 60);
+
+    if (dayOffset > 0 && bdEl?.value && compEl) {
+        const dt = new Date(bdEl.value + 'T00:00:00');
+        dt.setDate(dt.getDate() + dayOffset);
+        compEl.value = dt.getFullYear() + '-' + padCb2(dt.getMonth() + 1) + '-' + padCb2(dt.getDate());
+    }
+
+    updateCbDurationPreview();
 }
 
 function parseCbTimeToMinutes(raw) {

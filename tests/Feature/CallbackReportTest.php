@@ -330,6 +330,10 @@ class CallbackReportTest extends TestCase
         }
         $hyForm->assertSee('>PIC Hyundai</label>', false);
         $hyForm->assertDontSee('PIC BSL / Vendor Hyundai');
+        $hyForm->assertSee('type="time" id="time_out_of_service"', false);
+        $hyForm->assertSee('type="time" id="time_of_return_to_service"', false);
+        $hyForm->assertSee('setCbTimeNow(', false);
+        $hyForm->assertSee('addCbReturnOffset(15)', false);
         foreach (['HLP - A', 'HLP - B', 'HLS - 1', 'HLS - 2', 'Service Lift Hyundai', 'BRS'] as $removedUnit) {
             $hyForm->assertDontSee('value="' . $removedUnit . '"', false);
         }

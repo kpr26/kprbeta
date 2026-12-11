@@ -587,8 +587,8 @@
                                 <td><textarea class="cb-inline-textarea" data-field="description_of_malfunction" required>{{ $row->description_of_malfunction }}</textarea></td>
                                 <td><input type="text" class="cb-inline-input" data-field="indicator_at_panel" value="{{ $row->indicator_at_panel }}"></td>
                                 <td><input type="text" class="cb-inline-input" data-field="error_code" value="{{ $row->error_code }}"></td>
-                                <td><input type="text" class="cb-inline-input" data-field="time_out_of_service" value="{{ $row->time_out_of_service }}" placeholder="16.00"></td>
-                                <td><input type="text" class="cb-inline-input" data-field="time_of_return_to_service" value="{{ $row->time_of_return_to_service }}" placeholder="18.00"></td>
+                                <td><input type="time" step="60" class="cb-inline-input" data-field="time_out_of_service" value="{{ \App\Services\ExcelReaderService::parseTime($row->time_out_of_service) ?? '' }}"></td>
+                                <td><input type="time" step="60" class="cb-inline-input" data-field="time_of_return_to_service" value="{{ \App\Services\ExcelReaderService::parseTime($row->time_of_return_to_service) ?? '' }}"></td>
                                 <td><input type="date" class="cb-inline-input" data-field="date_of_repair_completion" value="{{ $row->date_of_repair_completion?->format('Y-m-d') }}"></td>
                                 <td><textarea class="cb-inline-textarea" data-field="type_of_corrective_action">{{ $row->type_of_corrective_action }}</textarea></td>
                                 <td><input type="text" class="cb-inline-input" data-field="pic_kpr" value="{{ $row->pic_kpr }}"></td>

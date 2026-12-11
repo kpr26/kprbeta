@@ -4,7 +4,14 @@
     $worksTitle = $brandMeta['works_title'] ?? 'WORKS : ELEVATOR KEMPINSKI RESIDENCE (SCHINDLER & HYUNDAI)';
     $vendorPicHeader = $brandMeta['pic_column_label'] ?? 'PIC BSL / Hyundai';
     $jakartaDate = 'Jakarta, ' . $endOfPeriodDate->day . ' ' . $endOfPeriodDate->locale('en')->format('F Y');
-    $fmtTime = fn (?string $t) => $t ? str_replace(':', '.', substr($t, 0, 5)) : '';
+    $fmtTime = function (?string $t): string {
+        if (! $t) {
+            return '';
+        }
+        $norm = \App\Services\ExcelReaderService::parseTime($t) ?? substr($t, 0, 5);
+
+        return str_replace(':', '.', $norm);
+    };
     $fmtDate = fn ($d) => $d ? $d->format('d/m/Y') : '';
 @endphp
 <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
