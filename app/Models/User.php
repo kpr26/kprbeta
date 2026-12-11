@@ -171,6 +171,30 @@ class User extends Authenticatable
     }
 
     /**
+     * Call Back Report dapat dilihat oleh seluruh role yang terautentikasi.
+     */
+    public function canViewCallbackReport(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Role yang boleh menginput Call Back Report: SPV, Super Admin, dan Teknisi.
+     */
+    public function canInputCallbackReport(): bool
+    {
+        return $this->isSuperAdmin() || $this->isSupervisor() || $this->role === 'teknisi';
+    }
+
+    /**
+     * Role yang berwenang mengedit & menghapus Call Back Report: HANYA SPV dan Super Admin.
+     */
+    public function canManageCallbackReport(): bool
+    {
+        return $this->isSuperAdmin() || $this->isSupervisor();
+    }
+
+    /**
      * The attributes that should be hidden for serialization.
      *
      * @var list<string>

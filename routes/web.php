@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\CallbackReportController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DailyLogBookController;
 use App\Http\Controllers\EquipmentController;
@@ -303,6 +304,24 @@ Route::middleware('auth')->group(function () {
     Route::redirect('/public-area/manual/lvsb', '/logsheet-public-area/manual/lvsb');
     Route::redirect('/public-area/manual/mvsb', '/logsheet-public-area/manual/mvsb');
     Route::redirect('/public-area/manual/trafo', '/logsheet-public-area/manual/trafo');
+
+    // ── Call Back Report (Elevator Schindler & Hyundai) ──
+    Route::get('/callback-report', [CallbackReportController::class, 'index'])->name('callback-report.index');
+    Route::get('/callback-report/create', [CallbackReportController::class, 'create'])->name('callback-report.create');
+    Route::post('/callback-report', [CallbackReportController::class, 'store'])->name('callback-report.store');
+    Route::get('/callback-report/manual', [CallbackReportController::class, 'manualCreate'])->name('callback-report.manual');
+    Route::post('/callback-report/manual', [CallbackReportController::class, 'manualStore'])->name('callback-report.manual.store');
+    Route::get('/callback-report/bulk', [CallbackReportController::class, 'bulkCreate'])->name('callback-report.bulk');
+    Route::post('/callback-report/bulk', [CallbackReportController::class, 'bulkStore'])->name('callback-report.bulk.store');
+    Route::get('/callback-report/bulk/template', [CallbackReportController::class, 'downloadBulkTemplate'])->name('callback-report.bulk.template');
+    Route::get('/callback-report/export/excel', [CallbackReportController::class, 'exportExcel'])->name('callback-report.excel');
+    Route::get('/callback-report/export/pdf', [CallbackReportController::class, 'exportPdf'])->name('callback-report.pdf');
+    Route::get('/callback-report/brand/{brand}', [CallbackReportController::class, 'brand'])->name('callback-report.brand');
+    Route::get('/callback-report/{callback}', [CallbackReportController::class, 'show'])->whereNumber('callback')->name('callback-report.show');
+    Route::get('/callback-report/{callback}/edit', [CallbackReportController::class, 'edit'])->whereNumber('callback')->name('callback-report.edit');
+    Route::put('/callback-report/{callback}', [CallbackReportController::class, 'update'])->whereNumber('callback')->name('callback-report.update');
+    Route::patch('/callback-report/{callback}', [CallbackReportController::class, 'update'])->whereNumber('callback')->name('callback-report.patch');
+    Route::delete('/callback-report/{callback}', [CallbackReportController::class, 'destroy'])->whereNumber('callback')->name('callback-report.destroy');
 
     // ── Daily Log Book (Pekerjaan Harian Teknisi) ──
     Route::get('/daily-log', [DailyLogBookController::class, 'index'])->name('daily-log.index');

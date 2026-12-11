@@ -17,9 +17,16 @@ class SidebarGroupNavigationTest extends TestCase
         $res = $this->actingAs($admin)->get(route('dashboard'));
         $res->assertOk();
 
-        foreach (['logsheet', 'public_area', 'billing', 'manual_admin', 'daily_log'] as $groupKey) {
+        foreach (['logsheet', 'public_area', 'billing', 'manual_admin', 'callback_report', 'daily_log', 'equipment'] as $groupKey) {
             $res->assertSee('data-group="' . $groupKey . '"', false);
         }
+
+        $content = $res->getContent();
+        $this->assertLessThan(
+            strpos($content, 'data-group="daily_log"'),
+            strpos($content, 'data-group="callback_report"'),
+            'Call Back Report harus berada di atas Daily Log Book.'
+        );
 
         // All groups start collapsed on Dashboard
         $res->assertDontSee('class="nav-group nav-group--active is-open"', false);

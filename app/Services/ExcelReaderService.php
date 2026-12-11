@@ -475,4 +475,397 @@ class ExcelReaderService
 
         return $content;
     }
+
+    /**
+     * Parser Jam Cerdas (Mendukung Excel decimal fraction 0.6667, format '16.00', '18:42', atau '18:42:00').
+     */
+    public static function parseTime(mixed $val): ?string
+    {
+        if ($val === null || $val === '') {
+            return null;
+        }
+
+        // Excel fractional time (0.0 <= t < 1.0)
+        if (is_numeric($val)) {
+            $num = (float) $val;
+            if ($num >= 0 && $num < 1) {
+                $totalMinutes = (int) round($num * 1440);
+                $hours = intdiv($totalMinutes, 60) % 24;
+                $mins = $totalMinutes % 60;
+
+                return sprintf('%02d:%02d', $hours, $mins);
+            }
+        }
+
+        $str = trim((string) $val);
+        if ($str === '') {
+            return null;
+        }
+
+        if (preg_match('/^(\d{1,2})[:.](\d{2})(?:[:.]\d{2})?/', $str, $m)) {
+            $h = (int) $m[1];
+            $i = (int) $m[2];
+            if ($h >= 0 && $h <= 23 && $i >= 0 && $i <= 59) {
+                return sprintf('%02d:%02d', $h, $i);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Parser tanggal fleksibel untuk laporan bulanan Elevator (mendukung angka tanggal 1..31 maupun tanggal penuh).
+     */
+    public static function parseCallbackDate(mixed $val, int $defaultYear, int $defaultMonth): ?string
+    {
+        if ($val === null || $val === '') {
+            return null;
+        }
+
+        $str = trim((string) $val);
+        if ($str === '') {
+            return null;
+        }
+
+        // Jika berisi angka hari bulan saja (contoh template Excel: "11", "16", "17")
+        if (preg_match('/^\d{1,2}$/', $str)) {
+            $day = (int) $str;
+            if ($day >= 1 && $day <= 31) {
+                $maxDay = (int) date('t', strtotime(sprintf('%04d-%02d-01', $defaultYear, $defaultMonth)));
+                $day = min($day, $maxDay);
+
+                return sprintf('%04d-%02d-%02d', $defaultYear, $defaultMonth, $day);
+            }
+        }
+
+        return static::parseDate($str, 'd/m/Y');
+    }
+
+    /**
+     * Deteksi periode Bulan & Tahun dari header dokumen Excel (contoh: "NOVEMBER 2026" pada sel E5).
+     */
+    public static function detectMonthYearFromRows(array $rows): ?array
+    {
+        $monthMap = [
+            'januari' => 1, 'january' => 1, 'jan' => 1,
+            'februari' => 2, 'february' => 2, 'pebruari' => 2, 'feb' => 2,
+            'maret' => 3, 'march' => 3, 'mar' => 3,
+            'april' => 4, 'apr' => 4,
+            'mei' => 5, 'may' => 5,
+            'juni' => 6, 'june' => 6, 'jun' => 6,
+            'juli' => 7, 'july' => 7, 'jul' => 7,
+            'agustus' => 8, 'august' => 8, 'aug' => 8, 'agt' => 8,
+            'september' => 9, 'sep' => 9, 'sept' => 9,
+            'oktober' => 10, 'october' => 10, 'okt' => 10, 'oct' => 10,
+            'november' => 11, 'nopember' => 11, 'nov' => 11,
+            'desember' => 12, 'december' => 12, 'des' => 12, 'dec' => 12,
+        ];
+
+        $scanLimit = min(count($rows), 15);
+        for ($r = 0; $r < $scanLimit; $r++) {
+            foreach ($rows[$r] ?? [] as $cell) {
+                $text = strtolower(trim((string) $cell));
+                if ($text === '') {
+                    continue;
+                }
+
+                // Cek format "NOVEMBER 2026"
+                if (preg_match('/([a-z]+)\s+(\d{4})/', $text, $m)) {
+                    $mon = $monthMap[$m[1]] ?? null;
+                    $yr = (int) $m[2];
+                    if ($mon && $yr >= 2000 && $yr <= 2100) {
+                        return ['year' => $yr, 'month' => $mon];
+                    }
+                }
+
+                // Cek format Excel serial date pada sel header bulan (e.g., E5 bertipe date formatted "MMMM YYYY")
+                if (is_numeric($text) && (float) $text > 40000 && (float) $text < 80000) {
+                    $iso = static::parseDate($text);
+                    if ($iso && preg_match('/^(\d{4})-(\d{2})-\d{2}$/', $iso, $dm)) {
+                        return ['year' => (int) $dm[1], 'month' => (int) $dm[2]];
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Generate file template Excel (.xlsx) Call Back Report sesuai struktur lampiran Corrective Maintenance Log.
+     */
+    public function generateCallbackTemplateXlsx(string $brand, int $year, int $month): string
+    {
+        $brandUpper = strtoupper($brand);
+        $monthName = strtoupper(Carbon::createFromDate($year, $month, 1)->locale('en')->translatedFormat('F Y'));
+        $lastDayDate = Carbon::createFromDate($year, $month, 1)->endOfMonth();
+        $lastDayLabel = 'Jakarta, ' . $lastDayDate->day . ' ' . $lastDayDate->locale('en')->format('F Y');
+        $sampleDay = min(11, (int) $lastDayDate->day);
+        $brandUnits = \App\Models\ElevatorCallback::allowedUnits($brand);
+        $sampleUnit1 = $brandUnits[0] ?? ($brand === 'hyundai' ? 'BRP 01' : 'BRS');
+        $sampleUnit2 = $brandUnits[1] ?? $sampleUnit1;
+        $validUnitsHint = 'Unit ' . ucfirst($brand) . ': ' . implode(', ', $brandUnits);
+
+        $tempFile = tempnam(sys_get_temp_dir(), 'kpr_cb_xlsx_');
+        $zip = new ZipArchive();
+        $zip->open($tempFile, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+
+        $contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' .
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' .
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' .
+            '<Default Extension="xml" ContentType="application/xml"/>' .
+            '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' .
+            '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' .
+            '<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>' .
+            '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' .
+            '</Types>';
+        $zip->addFromString('[Content_Types].xml', $contentTypes);
+
+        $rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' .
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' .
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' .
+            '</Relationships>';
+        $zip->addFromString('_rels/.rels', $rels);
+
+        $wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' .
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' .
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' .
+            '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>' .
+            '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' .
+            '</Relationships>';
+        $zip->addFromString('xl/_rels/workbook.xml.rels', $wbRels);
+
+        $workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' .
+            '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' .
+            '<sheets><sheet name="Elevator" sheetId="1" r:id="rId1"/></sheets>' .
+            '</workbook>';
+        $zip->addFromString('xl/workbook.xml', $workbook);
+
+        // Styles OOXML lengkap sesuai ECMA-376 agar Microsoft Excel membuka file tanpa repair prompt
+        $styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' .
+            '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' .
+            '<fonts count="3">' .
+            '<font><sz val="11"/><name val="Calibri"/></font>' .
+            '<font><b/><sz val="11"/><name val="Calibri"/></font>' .
+            '<font><b/><sz val="12"/><name val="Calibri"/></font>' .
+            '</fonts>' .
+            '<fills count="4">' .
+            '<fill><patternFill patternType="none"/></fill>' .
+            '<fill><patternFill patternType="gray125"/></fill>' .
+            '<fill><patternFill patternType="solid"><fgColor rgb="FFC5E0B4"/></patternFill></fill>' .
+            '<fill><patternFill patternType="solid"><fgColor rgb="FFE2EFDA"/></patternFill></fill>' .
+            '</fills>' .
+            '<borders count="2">' .
+            '<border><left/><right/><top/><bottom/><diagonal/></border>' .
+            '<border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/><diagonal/></border>' .
+            '</borders>' .
+            '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' .
+            '<cellXfs count="7">' .
+            '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' .
+            '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' .
+            '<xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' .
+            '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf>' .
+            '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top" wrapText="1"/></xf>' .
+            '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' .
+            '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' .
+            '</cellXfs>' .
+            '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' .
+            '</styleSheet>';
+        $zip->addFromString('xl/styles.xml', $styles);
+
+        $strings = [];
+        $refCount = 0;
+        $strCell = function (string $col, int $rowNum, string $val, int $style = 3) use (&$strings, &$refCount): string {
+            if ($val === '') {
+                return "<c r=\"{$col}{$rowNum}\" s=\"{$style}\"/>";
+            }
+            $pos = array_search($val, $strings, true);
+            if ($pos === false) {
+                $strings[] = $val;
+                $pos = count($strings) - 1;
+            }
+            $refCount++;
+
+            return "<c r=\"{$col}{$rowNum}\" t=\"s\" s=\"{$style}\"><v>{$pos}</v></c>";
+        };
+
+        $cols = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P'];
+        $blankBorderedRow = function (int $rowNum) use ($cols): string {
+            $xml = '';
+            foreach ($cols as $col) {
+                $xml .= "<c r=\"{$col}{$rowNum}\" s=\"3\"/>";
+            }
+
+            return "<row r=\"{$rowNum}\">{$xml}</row>";
+        };
+
+        $sectionRow = function (int $rowNum, string $title) use ($cols, $strCell): string {
+            $xml = $strCell('A', $rowNum, $title, 2);
+            foreach (array_slice($cols, 1) as $col) {
+                $xml .= "<c r=\"{$col}{$rowNum}\" s=\"2\"/>";
+            }
+
+            return "<row r=\"{$rowNum}\">{$xml}</row>";
+        };
+
+        $dataRow = function (int $rowNum, int $no, string $ticket, int $dayDown, string $unit, string $desc, string $indicator, string $errorCode, string $timeOut, string $timeReturn, int $dayRepair, string $action, string $picKpr, string $picBsl) use ($strCell): string {
+            return "<row r=\"{$rowNum}\">" .
+                "<c r=\"A{$rowNum}\" s=\"4\"><v>{$no}</v></c>" .
+                $strCell('B', $rowNum, $ticket, 4) .
+                "<c r=\"C{$rowNum}\" s=\"4\"><v>{$dayDown}</v></c>" .
+                $strCell('D', $rowNum, $unit, 4) .
+                $strCell('E', $rowNum, $desc, 3) .
+                $strCell('F', $rowNum, $indicator, 3) .
+                $strCell('G', $rowNum, $errorCode, 4) .
+                $strCell('H', $rowNum, $timeOut, 4) .
+                $strCell('I', $rowNum, $timeReturn, 4) .
+                "<c r=\"J{$rowNum}\" s=\"4\"><v>{$dayRepair}</v></c>" .
+                $strCell('K', $rowNum, $action, 3) .
+                $strCell('L', $rowNum, $picKpr, 3) .
+                $strCell('M', $rowNum, $picBsl, 3) .
+                "<c r=\"N{$rowNum}\" s=\"4\"/>" .
+                "<c r=\"O{$rowNum}\" s=\"4\"/>" .
+                "<c r=\"P{$rowNum}\" s=\"4\"/>" .
+                '</row>';
+        };
+
+        $rowsXml = [];
+
+        // Row 3-5 Kop Laporan
+        $rowsXml[] = '<row r="3">' . $strCell('E', 3, 'CORRECTIVE MAINTENANCE LOG', 5) . '</row>';
+        $rowsXml[] = '<row r="4">' .
+            $strCell('A', 4, 'Division: Kempinski Private Residences', 6) .
+            $strCell('E', 4, "WORKS : ELEVATOR {$brandUpper} KEMPINSKI RESIDENCE", 5) .
+            '</row>';
+        $rowsXml[] = '<row r="5">' .
+            $strCell('A', 5, 'Dept : E&M', 6) .
+            $strCell('E', 5, $monthName, 5) .
+            $strCell('L', 5, $validUnitsHint, 0) .
+            '</row>';
+
+        // Row 6 Header 16 Kolom A..P
+        $headers = [
+            'A' => 'No',
+            'B' => 'No. Ticket',
+            'C' => 'Date of Breakdown',
+            'D' => 'Elevator',
+            'E' => 'Description of Malfunction',
+            'F' => 'Indicator At Panel',
+            'G' => 'Error Code',
+            'H' => 'Time Out of Service',
+            'I' => 'Time of Return to Service',
+            'J' => 'Date of Repair Completion',
+            'K' => 'Type of Corrective Action',
+            'L' => 'PIC KPR',
+            'M' => 'PIC BSL',
+            'N' => 'Picture 1',
+            'O' => 'Picture 2',
+            'P' => 'Picture 3',
+        ];
+        $hdrCells = '';
+        foreach ($headers as $col => $text) {
+            $hdrCells .= $strCell($col, 6, $text, 1);
+        }
+        $rowsXml[] = '<row r="6" ht="30" customHeight="1">' . $hdrCells . '</row>';
+
+        // Section 1: BREAKDOWNS + contoh baris
+        $rowsXml[] = $sectionRow(7, 'BREAKDOWNS');
+        $rowsXml[] = $dataRow(
+            8,
+            1,
+            'TCK-001',
+            $sampleDay,
+            $sampleUnit1,
+            'Contoh: Pintu tidak mau menutup di lantai 26',
+            'Normal',
+            '',
+            '16:00',
+            '17:30',
+            $sampleDay,
+            'Contoh: Cleaning sensor pintu dan rail pintu oleh tim teknisi, kondisi unit kembali normal.',
+            'KPR Eng',
+            'Tim Vendor'
+        );
+
+        // Section 2: INCONVENIENCES + contoh baris
+        $rowsXml[] = $sectionRow(9, 'INCONVENIENCES');
+        $rowsXml[] = $dataRow(
+            10,
+            1,
+            '',
+            $sampleDay,
+            $sampleUnit2,
+            'Contoh: Display lantai error / lift shaking',
+            'Normal',
+            '',
+            '14:10',
+            '14:25',
+            $sampleDay,
+            'Contoh: Penggantian modul display oleh teknisi vendor, test fungsi normal.',
+            'KPR Eng',
+            'Tim Vendor'
+        );
+
+        // Section 3 & 4 dengan baris siap isi
+        $rowsXml[] = $sectionRow(11, 'ENTRAPMENTS');
+        $rowsXml[] = $blankBorderedRow(12);
+        $rowsXml[] = $sectionRow(13, 'Internal Problem');
+        $rowsXml[] = $blankBorderedRow(14);
+
+        // Footer tanda tangan
+        $rowsXml[] = '<row r="17">' . $strCell('D', 17, $lastDayLabel, 0) . '</row>';
+        $rowsXml[] = '<row r="18">' . $strCell('D', 18, 'Prepared by,', 0) . $strCell('G', 18, 'Acknowledge by,', 0) . '</row>';
+        $rowsXml[] = '<row r="22">' . $strCell('D', 22, 'Spv Engineering', 6) . $strCell('G', 22, 'Chief Engineering', 6) . $strCell('J', 22, 'Asst. Manager Engineering', 6) . '</row>';
+
+        $sstXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' .
+            '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="' . $refCount . '" uniqueCount="' . count($strings) . '">';
+        foreach ($strings as $str) {
+            $sstXml .= '<si><t xml:space="preserve">' . htmlspecialchars($str, ENT_XML1 | ENT_QUOTES, 'UTF-8') . '</t></si>';
+        }
+        $sstXml .= '</sst>';
+        $zip->addFromString('xl/sharedStrings.xml', $sstXml);
+
+        $colsXml = '<cols>' .
+            '<col min="1" max="1" width="6" customWidth="1"/>' .
+            '<col min="2" max="2" width="14" customWidth="1"/>' .
+            '<col min="3" max="3" width="16" customWidth="1"/>' .
+            '<col min="4" max="4" width="13" customWidth="1"/>' .
+            '<col min="5" max="5" width="38" customWidth="1"/>' .
+            '<col min="6" max="6" width="24" customWidth="1"/>' .
+            '<col min="7" max="7" width="13" customWidth="1"/>' .
+            '<col min="8" max="8" width="16" customWidth="1"/>' .
+            '<col min="9" max="9" width="17" customWidth="1"/>' .
+            '<col min="10" max="10" width="18" customWidth="1"/>' .
+            '<col min="11" max="11" width="48" customWidth="1"/>' .
+            '<col min="12" max="12" width="15" customWidth="1"/>' .
+            '<col min="13" max="13" width="15" customWidth="1"/>' .
+            '<col min="14" max="16" width="13" customWidth="1"/>' .
+            '</cols>';
+
+        $mergesXml = '<mergeCells count="9">' .
+            '<mergeCell ref="E3:K3"/>' .
+            '<mergeCell ref="A4:D4"/>' .
+            '<mergeCell ref="E4:K4"/>' .
+            '<mergeCell ref="E5:K5"/>' .
+            '<mergeCell ref="A7:C7"/>' .
+            '<mergeCell ref="A9:C9"/>' .
+            '<mergeCell ref="A11:C11"/>' .
+            '<mergeCell ref="A13:C13"/>' .
+            '<mergeCell ref="G18:J18"/>' .
+            '</mergeCells>';
+
+        $sheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' .
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' .
+            $colsXml .
+            '<sheetData>' . implode('', $rowsXml) . '</sheetData>' .
+            $mergesXml .
+            '</worksheet>';
+        $zip->addFromString('xl/worksheets/sheet1.xml', $sheetXml);
+
+        $zip->close();
+        $content = file_get_contents($tempFile);
+        @unlink($tempFile);
+
+        return $content;
+    }
 }

@@ -118,6 +118,10 @@
             $isBillingGroupActive = request()->routeIs('billing.*');
             $isManualAdminGroupActive = request()->routeIs('logsheet.manual.*', 'logsheet.bulk.*', 'public-area.manual.*', 'public-area.bulk.*');
             $isDailyLogGroupActive = request()->routeIs('daily-log.*');
+            $isCallbackGroupActive = request()->routeIs('callback-report.*');
+            $activeCallbackBrand = request()->routeIs('callback-report.brand')
+                ? \App\Models\ElevatorCallback::resolveBrandKey((string) request()->route('brand'))
+                : (request()->routeIs('callback-report.show', 'callback-report.edit') ? ($callback->brand ?? null) : null);
             $isEquipmentGroupActive = request()->routeIs('equipment.*');
             $activeEquipmentCategory = request()->routeIs('equipment.category')
                 ? \App\Models\Equipment::resolveCategoryKey((string) request()->route('kategori'))
@@ -306,6 +310,51 @@
                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" style="color:#ef4444;"><path fill-rule="evenodd" d="M10 2a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 10 2ZM4.25 5.5a.75.75 0 0 1 .75-.75h10a.75.75 0 0 1 0 1.5H5a.75.75 0 0 1-.75-.75ZM2 8.75A2.75 2.75 0 0 1 4.75 6h10.5A2.75 2.75 0 0 1 18 8.75v5.5A2.75 2.75 0 0 1 15.25 17H4.75A2.75 2.75 0 0 1 2 14.25v-5.5Zm3.5 2.25a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm4 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm5 1a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z" clip-rule="evenodd"/></svg>
                             Manual Trafo (Terlewat)
                         </a>
+                    </div>
+                </div>
+            </div>
+            @endif
+
+            @if($authUser->canViewCallbackReport())
+            {{-- Group 4B: Call Back Report (Di atas Daily Log Book) --}}
+            <div class="nav-group {{ $isCallbackGroupActive ? 'nav-group--active is-open' : '' }}" data-group="callback_report">
+                <button type="button" class="nav-group-toggle" aria-expanded="{{ $isCallbackGroupActive ? 'true' : 'false' }}" aria-controls="navGroupCallbackReport">
+                    <span class="nav-group-label">Call Back Report</span>
+                    <svg class="nav-group-chevron" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clip-rule="evenodd"/>
+                    </svg>
+                </button>
+                <div class="nav-group-panel" id="navGroupCallbackReport">
+                    <div class="nav-group-items">
+                        <a href="{{ route('callback-report.index') }}" class="nav-item {{ request()->routeIs('callback-report.index') ? 'nav-item--active' : '' }}">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" style="color:var(--accent-light);"><path d="M15.5 2A1.5 1.5 0 0 0 14 3.5v13a1.5 1.5 0 0 0 1.5 1.5h1a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 16.5 2h-1ZM9.5 6A1.5 1.5 0 0 0 8 7.5v9A1.5 1.5 0 0 0 9.5 18h1a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 10.5 6h-1ZM3.5 10A1.5 1.5 0 0 0 2 11.5v5A1.5 1.5 0 0 0 3.5 18h1A1.5 1.5 0 0 0 6 16.5v-5A1.5 1.5 0 0 0 4.5 10h-1Z"/></svg>
+                            Summary Executive
+                        </a>
+
+                        @foreach(\App\Models\ElevatorCallback::brands() as $brandKey => $brandMeta)
+                        <a href="{{ route('callback-report.brand', $brandKey) }}" class="nav-item nav-item--nested {{ $activeCallbackBrand === $brandKey && !request()->routeIs('callback-report.index', 'callback-report.create', 'callback-report.manual', 'callback-report.bulk') ? 'nav-item--active' : '' }}">
+                            @include('callback-report._brand_logo', ['brand' => $brandKey, 'size' => 17])
+                            {{ $brandMeta['label'] }}
+                        </a>
+                        @endforeach
+
+                        @if($authUser->canInputCallbackReport())
+                        <a href="{{ route('callback-report.create') }}" class="nav-item {{ request()->routeIs('callback-report.create') ? 'nav-item--active' : '' }}">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" style="color:var(--success);"><path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z"/></svg>
+                            + Input Call Back
+                        </a>
+                        @endif
+
+                        @if($authUser->isSuperAdmin())
+                        <a href="{{ route('callback-report.manual') }}" class="nav-item {{ request()->routeIs('callback-report.manual*') ? 'nav-item--active' : '' }}">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" style="color:var(--warning);"><path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm.75-13a.75.75 0 0 0-1.5 0v5c0 .414.336.75.75.75h4a.75.75 0 0 0 0-1.5h-3.25V5Z" clip-rule="evenodd"/></svg>
+                            Manual Call Back (Terlewat)
+                        </a>
+                        <a href="{{ route('callback-report.bulk') }}" class="nav-item {{ request()->routeIs('callback-report.bulk*') ? 'nav-item--active' : '' }}">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" style="color:var(--success);"><path fill-rule="evenodd" d="M4.5 2A1.5 1.5 0 0 0 3 3.5v13A1.5 1.5 0 0 0 4.5 18h11a1.5 1.5 0 0 0 1.5-1.5V7.621a1.5 1.5 0 0 0-.44-1.06l-4.12-4.122A1.5 1.5 0 0 0 11.378 2H4.5Zm5.25 11.25a.75.75 0 0 0 1.5 0V9.56l1.22 1.22a.75.75 0 1 0 1.06-1.06l-2.5-2.5a.75.75 0 0 0-1.06 0l-2.5 2.5a.75.75 0 1 0 1.06 1.06l1.22-1.22v3.69Z" clip-rule="evenodd"/></svg>
+                            Bulk Input Excel Callback
+                        </a>
+                        @endif
                     </div>
                 </div>
             </div>

@@ -32,5 +32,8 @@ return Application::configure(basePath: dirname(__DIR__))
             if ($request->is('equipment/*') && auth()->check() && auth()->user()->canViewEquipment()) {
                 return redirect()->route('equipment.index')->with('warning', 'Data Equipment tidak ditemukan atau telah dihapus sebelumnya.');
             }
+            if ($request->is('callback-report/*') && auth()->check() && auth()->user()->canViewCallbackReport()) {
+                return redirect()->route('callback-report.index')->with('warning', 'Data Call Back Report tidak ditemukan atau telah dihapus sebelumnya.');
+            }
         });
     })->create();

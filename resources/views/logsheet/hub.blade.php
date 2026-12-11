@@ -311,6 +311,55 @@
             </div>
         </div>
         @endif
+
+        @if(auth()->user()->canViewCallbackReport())
+        {{-- 6. KARTU CALL BACK REPORT ELEVATOR --}}
+        <div class="logsheet-choice-card" style="border-top: 4px solid #ef4444;">
+            <div>
+                <div class="choice-card-head">
+                    <div class="choice-icon-wrap" style="background:rgba(239,68,68,0.12); color:#ef4444; border:1px solid rgba(239,68,68,0.3);">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495ZM10 5a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 10 5Zm0 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" clip-rule="evenodd"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="choice-title">Call Back Report Elevator</h3>
+                        <span class="choice-subtitle" style="color:#ef4444;">Schindler &amp; Hyundai (Corrective Maintenance Log)</span>
+                    </div>
+                </div>
+
+                <p class="choice-desc">
+                    Laporan kejadian error/callback lift <b>Schindler &amp; Hyundai</b> lengkap dengan ekspor <b>PDF &amp; XLS</b> sesuai format Corrective Maintenance Log.
+                </p>
+
+                <div class="choice-status-box">
+                    <div class="badge" style="background:var(--info-bg); color:var(--info); border:1px solid var(--info-border); font-size:0.78rem; padding:5px 10px;">
+                        {{ auth()->user()->canManageCallbackReport() ? 'SPV / Super Admin: Input & Edit' : (auth()->user()->canInputCallbackReport() ? 'Teknisi: Input & Lihat' : 'Akses Lihat & Ekspor') }}
+                    </div>
+                    <div style="font-size:0.82rem; color:var(--text-secondary); margin-top:8px;">
+                        Kategori: Breakdowns, Inconveniences, Entrapments, Internal Problem.
+                    </div>
+                </div>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:8px;">
+                @if(auth()->user()->canInputCallbackReport())
+                <a href="{{ route('callback-report.create') }}" class="choice-btn-cta" style="background:linear-gradient(135deg, #ef4444, #dc2626); color:#fff !important; border:none;">
+                    <span>+ Input Call Back Report</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M3 10a.75.75 0 0 1 .75-.75h10.638L10.23 5.29a.75.75 0 1 1 1.04-1.08l5.5 5.25a.75.75 0 0 1 0 1.08l-5.5 5.25a.75.75 0 1 1-1.04-1.08l4.158-3.96H3.75A.75.75 0 0 1 3 10Z" clip-rule="evenodd"/>
+                    </svg>
+                </a>
+                @endif
+                <a href="{{ route('callback-report.index') }}" class="choice-btn-cta choice-btn-cta--secondary" style="font-size:0.85rem; padding:10px 16px;">
+                    <span>Summary Executive Call Back</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.168 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z" clip-rule="evenodd"/>
+                    </svg>
+                </a>
+            </div>
+        </div>
+        @endif
     </div>
 
     @if (auth()->user()->isSuperAdmin())
