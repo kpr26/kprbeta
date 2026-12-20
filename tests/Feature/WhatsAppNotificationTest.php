@@ -23,11 +23,15 @@ class WhatsAppNotificationTest extends TestCase
         $this->assertGreaterThan(0, $data['unrecorded_count']);
         $this->assertContains('Listrik AMR PLN Gedung', $data['unrecorded_items']);
         $this->assertContains('Air PDAM Gedung', $data['unrecorded_items']);
+        $this->assertContains('Trafo & Sistem Pendingin Ruangan (AC)', $data['unrecorded_items']);
+        $this->assertContains('kWh Meter PA (11/11 panel belum dicatat)', $data['unrecorded_items']);
 
         $message = $service->formatWhatsAppMessage('2026-10-29');
         $this->assertStringContainsString('EXECUTIVE SUMMARY & LOGSHEET PULSE', $message);
         $this->assertStringContainsString('PERINGATAN: LOGSHEET BELUM LENGKAP', $message);
         $this->assertStringContainsString('Listrik AMR PLN Gedung', $message);
+        $this->assertStringContainsString('Trafo & Pendingin:', $message);
+        $this->assertStringContainsString('kWh Meter PA:', $message);
     }
 
     public function test_artisan_command_dry_run_executes_successfully(): void
@@ -341,5 +345,132 @@ class WhatsAppNotificationTest extends TestCase
         \Illuminate\Support\Facades\Http::assertSentCount(1);
 
         \Carbon\Carbon::setTestNow();
+    }
+
+    public function test_executive_summary_includes_trafo_kwh_pa_and_all_completed_status(): void
+    {
+        $teknisi = User::factory()->create(['role' => 'teknisi', 'name' => 'Budi Teknisi']);
+        $date = '2026-12-20';
+        $prevDate = '2026-12-19';
+
+        // 1. Gedung AMR PLN & Air PDAM
+        \App\Models\MeterReading::create([
+            'tanggal'     => $date,
+            'user_id'     => $teknisi->id,
+            'stand_lwbp'  => 100.5,
+            'stand_wbp'   => 20.0,
+            'stand_air'   => 500.0,
+        ]);
+
+        // 2. Water Public Area (3 meter)
+        foreach (\App\Models\PublicAreaMeterReading::waterMeters() as $key => $meta) {
+            \App\Models\PublicAreaMeterReading::create([
+                'tanggal'     => $date,
+                'category'    => 'water',
+                'meter_key'   => $key,
+                'meter_name'  => $meta['name'],
+                'unit'        => $meta['unit'],
+                'stand_meter' => 120.5,
+                'user_id'     => $teknisi->id,
+            ]);
+        }
+
+        // 3. LVSB
+        \App\Models\PublicAreaLvsbReading::create([
+            'tanggal'  => $date,
+            'user_id'  => $teknisi->id,
+            'readings' => [
+                'incoming_trafo' => ['voltage_3p' => 399.5, 'current' => 820.0, 'power_factor' => 0.96],
+            ],
+        ]);
+
+        // 4. MVSB 20kV
+        \App\Models\PublicAreaMvsbReading::create([
+            'tanggal'      => $date,
+            'user_id'      => $teknisi->id,
+            'voltage_20kv' => 20400,
+            'current'      => 22.5,
+        ]);
+
+        // 5. Trafo & Ruang Pendingin (AC)
+        \App\Models\PublicAreaTrafoReading::create([
+            'tanggal'           => $date,
+            'user_id'           => $teknisi->id,
+            'trafo_a_suhu_ch1'  => 58.5,
+            'trafo_a_suhu_ch2'  => 62.0,
+            'trafo_a_suhu_ch3'  => 60.5,
+            'trafo_a_status'    => 'ON',
+            'trafo_a_noise'     => 'Normal',
+            'trafo_a_vrt_status'=> 'Normal',
+            'trafo_a_vrt_mode'  => 'Auto',
+            'trafo_b_suhu_ch1'  => 55.0,
+            'trafo_b_suhu_ch2'  => 57.5,
+            'trafo_b_suhu_ch3'  => 56.0,
+            'trafo_b_status'    => 'ON',
+            'trafo_b_noise'     => 'Normal',
+            'trafo_b_vrt_status'=> 'Normal',
+            'trafo_b_vrt_mode'  => 'Auto',
+            'ac_status'         => 'ON',
+            'ac_mode'           => 'Cool',
+            'ac_unit_beroperasi'=> 2,
+            'ac_set_point_suhu' => 20.0,
+            'ac_suhu_ruangan'   => 21.5,
+        ]);
+
+        // 6. kWh Meter PA (11 Panel) + stand kemarin untuk 1 panel guna verifikasi delta presisi
+        $kwhMeters = \App\Models\PublicAreaMeterReading::kwhPaMeters();
+        \App\Models\PublicAreaMeterReading::create([
+            'tanggal'     => $prevDate,
+            'category'    => 'kwh_pa',
+            'meter_key'   => 'db_lp_roof_60',
+            'meter_name'  => $kwhMeters['db_lp_roof_60']['name'],
+            'unit'        => $kwhMeters['db_lp_roof_60']['unit'],
+            'stand_meter' => 1000.25,
+            'user_id'     => $teknisi->id,
+        ]);
+        foreach ($kwhMeters as $key => $meta) {
+            \App\Models\PublicAreaMeterReading::create([
+                'tanggal'     => $date,
+                'category'    => 'kwh_pa',
+                'meter_key'   => $key,
+                'meter_name'  => $meta['name'],
+                'unit'        => $meta['unit'],
+                'stand_meter' => $key === 'db_lp_roof_60' ? 1050.75 : 500.125,
+                'user_id'     => $teknisi->id,
+            ]);
+        }
+
+        // 7. Daily Log Book
+        \App\Models\DailyLogBook::create([
+            'tanggal'     => $date,
+            'user_id'     => $teknisi->id,
+            'jam_mulai'   => '08:00',
+            'jam_selesai' => '09:30',
+            'lokasi'      => 'Ruang Trafo',
+            'deskripsi'   => 'Pengecekan rutin suhu trafo dan panel PA',
+            'status'      => 'Done',
+            'foto_awal'   => 'daily-log/dummy1.jpg',
+            'foto_proses' => 'daily-log/dummy2.jpg',
+            'foto_akhir'  => 'daily-log/dummy3.jpg',
+        ]);
+
+        $service = app(ExecutiveSummaryService::class);
+        $data = $service->getData($date);
+
+        $this->assertTrue($data['all_completed']);
+        $this->assertEquals(0, $data['unrecorded_count']);
+        $this->assertTrue($data['is_trafo_recorded']);
+        $this->assertEquals(11, $data['pa_kwh_recorded_count']);
+
+        $message = $service->formatWhatsAppMessage($date);
+        $this->assertStringContainsString('STATUS PENCATATAN LOGSHEET: LENGKAP', $message);
+        $this->assertStringContainsString('Trafo & Pendingin:', $message);
+        $this->assertStringContainsString('62,0°C (ON)', $message);
+        $this->assertStringContainsString('kWh Meter PA:', $message);
+        $this->assertStringContainsString('11/11 Panel Lengkap', $message);
+        $this->assertStringContainsString('Rincian kWh Meter PA (11/11 Panel):', $message);
+        $this->assertStringContainsString('DB LP ROOF Lt 60: 50,5 kWh', $message);
+        $this->assertStringContainsString('Rincian Trafo & Pendingin Ruangan (AC):', $message);
+        $this->assertStringContainsString('Ruang Pendingin (AC):', $message);
     }
 }

@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Models\DailyLogBook;
+use App\Models\ElevatorCallback;
 use App\Models\MeterReading;
 use App\Models\PublicAreaLvsbReading;
 use App\Models\PublicAreaMeterReading;
 use App\Models\PublicAreaMvsbReading;
+use App\Models\PublicAreaTrafoReading;
 use App\Models\WhatsappSetting;
 use Carbon\Carbon;
 
@@ -153,7 +155,56 @@ class ExecutiveSummaryService
             ->first();
         $isMvsbRecorded = $todayMvsb !== null;
 
-        // 5. Data Daily Log Book (Pekerjaan Teknisi)
+        // 5. Data Trafo & Sistem Pendingin Ruangan (AC)
+        $todayTrafo = PublicAreaTrafoReading::with(['user', 'verifier'])
+            ->whereDate('tanggal', $dateString)
+            ->first();
+        $isTrafoRecorded = $todayTrafo !== null;
+
+        // 6. Data kWh Meter PA (11 Panel Listrik Public Area)
+        $kwhPaMetersDef = PublicAreaMeterReading::kwhPaMeters();
+        $todayKwhPa = PublicAreaMeterReading::with(['user'])
+            ->where('category', 'kwh_pa')
+            ->whereDate('tanggal', $dateString)
+            ->get()
+            ->keyBy('meter_key');
+
+        $paKwhDetails = [];
+        $paKwhRecordedCount = 0;
+        $unrecordedKwhPaNames = [];
+        $paKwhLastReading = null;
+
+        foreach ($kwhPaMetersDef as $key => $meta) {
+            $reading = $todayKwhPa->get($key);
+            $standExact = $reading?->exactStandValue();
+            $recorded = $reading && ($standExact !== null || $reading->stand_meter !== null || $reading->foto);
+            $pemakaianExact = null;
+
+            if ($recorded) {
+                $paKwhRecordedCount++;
+                if (! $paKwhLastReading || ($reading->updated_at && $paKwhLastReading->updated_at && $reading->updated_at->gt($paKwhLastReading->updated_at))) {
+                    $paKwhLastReading = $reading;
+                }
+                $prev = PublicAreaMeterReading::previousOf($dateString, 'kwh_pa', $key);
+                $prevExact = $prev?->exactStandValue();
+                if ($standExact !== null && $prevExact !== null) {
+                    $pemakaianExact = PublicAreaMeterReading::decimalSub($standExact, $prevExact);
+                }
+            } else {
+                $unrecordedKwhPaNames[] = $meta['label'];
+            }
+
+            $paKwhDetails[$key] = [
+                'meta'            => $meta,
+                'recorded'        => $recorded,
+                'stand_exact'     => $standExact,
+                'pemakaian_exact' => $pemakaianExact,
+                'user'            => $reading?->user?->name,
+                'time'            => $reading?->updated_at?->timezone('Asia/Jakarta')->format('H:i'),
+            ];
+        }
+
+        // 7. Data Daily Log Book (Pekerjaan Teknisi)
         $todayDailyLogs = DailyLogBook::with('user')
             ->whereDate('tanggal', $dateString)
             ->orderBy('id', 'desc')
@@ -163,7 +214,13 @@ class ExecutiveSummaryService
         $dailyLogContinue = $todayDailyLogs->where('status', 'Continue')->count();
         $isDailyLogRecorded = $dailyLogCount > 0;
 
-        // 6. Evaluasi Daftar Logsheet yang BELUM Dicatat (Reminder Checklist)
+        // 8. Data Call Back Report Lift hari ini (opsional/insidental, tidak wajib harian)
+        $todayCallbacks = ElevatorCallback::with('user')
+            ->whereDate('date_of_breakdown', $dateString)
+            ->orderBy('id', 'desc')
+            ->get();
+
+        // 9. Evaluasi Daftar Logsheet yang BELUM Dicatat (Reminder Checklist)
         $unrecordedItems = [];
 
         if (! $isElectricRecorded) {
@@ -175,13 +232,26 @@ class ExecutiveSummaryService
         if ($paWaterRecordedCount < count($waterMetersDef)) {
             $countMissing = count($waterMetersDef) - $paWaterRecordedCount;
             $missingList = implode(', ', $unrecordedPaWaterNames);
-            $unrecordedItems[] = "Water Public Area ({$countMissing}/3 belum: {$missingList})";
+            $unrecordedItems[] = "Water Public Area ({$countMissing}/" . count($waterMetersDef) . " belum: {$missingList})";
         }
         if (! $isLvsbRecorded) {
             $unrecordedItems[] = 'Panel LVSB (Low Voltage Switchboard)';
         }
         if (! $isMvsbRecorded) {
             $unrecordedItems[] = 'Panel MVSB (20kV Incoming PLN)';
+        }
+        if (! $isTrafoRecorded) {
+            $unrecordedItems[] = 'Trafo & Sistem Pendingin Ruangan (AC)';
+        }
+        $totalKwhPa = count($kwhPaMetersDef);
+        if ($paKwhRecordedCount < $totalKwhPa) {
+            $countMissingKwh = $totalKwhPa - $paKwhRecordedCount;
+            if ($paKwhRecordedCount === 0) {
+                $unrecordedItems[] = "kWh Meter PA ({$totalKwhPa}/{$totalKwhPa} panel belum dicatat)";
+            } else {
+                $missingKwhList = implode(', ', $unrecordedKwhPaNames);
+                $unrecordedItems[] = "kWh Meter PA ({$countMissingKwh}/{$totalKwhPa} belum: {$missingKwhList})";
+            }
         }
         if (! $isDailyLogRecorded) {
             $unrecordedItems[] = 'Daily Log Book (Belum ada catatan pekerjaan teknisi)';
@@ -216,12 +286,25 @@ class ExecutiveSummaryService
             'today_lvsb'              => $todayLvsb,
             'is_mvsb_recorded'        => $isMvsbRecorded,
             'today_mvsb'              => $todayMvsb,
+            // Trafo & Pendingin Ruangan
+            'is_trafo_recorded'       => $isTrafoRecorded,
+            'today_trafo'             => $todayTrafo,
+            // kWh Meter PA (11 Panel)
+            'pa_kwh_details'          => $paKwhDetails,
+            'pa_kwh_recorded_count'   => $paKwhRecordedCount,
+            'pa_kwh_total_meters'     => $totalKwhPa,
+            'pa_kwh_last_user'        => $paKwhLastReading?->user?->name,
+            'pa_kwh_last_time'        => $paKwhLastReading?->updated_at?->timezone('Asia/Jakarta')->format('H:i'),
+            'unrecorded_pa_kwh'       => $unrecordedKwhPaNames,
             // Daily Log Book
             'is_daily_log_recorded'   => $isDailyLogRecorded,
             'daily_log_count'         => $dailyLogCount,
             'daily_log_done'          => $dailyLogDone,
             'daily_log_continue'      => $dailyLogContinue,
             'recent_daily_logs'       => $todayDailyLogs->take(3),
+            // Elevator Call Back Report
+            'today_callbacks'         => $todayCallbacks,
+            'callbacks_count'         => $todayCallbacks->count(),
         ];
     }
 
@@ -312,13 +395,20 @@ class ExecutiveSummaryService
             $time = $d['today_lvsb']?->updated_at?->timezone('Asia/Jakarta')->format('H:i') ?? '-';
             $lvsbReadings = $d['today_lvsb']->readings ?? [];
             $trafo = $lvsbReadings['incoming_trafo'] ?? [];
-            $lvsbExtra = '';
-            if (! empty($trafo['voltage_3p']) || ! empty($trafo['current'])) {
-                $v = isset($trafo['voltage_3p']) ? number_format($trafo['voltage_3p'], 1, ',', '.') . ' V' : '';
-                $a = isset($trafo['current']) ? number_format($trafo['current'], 1, ',', '.') . ' A' : '';
-                $pf = isset($trafo['power_factor']) ? 'PF ' . number_format($trafo['power_factor'], 2, ',', '.') : '';
-                $lvsbExtra = ' (' . implode(' | ', array_filter([$v, $a, $pf])) . ')';
+            $capPfVal = $lvsbReadings['incoming_capacitor']['power_factor'] ?? null;
+            $lvsbParts = [];
+            if (isset($trafo['voltage_3p']) && $trafo['voltage_3p'] !== '') {
+                $lvsbParts[] = number_format((float) $trafo['voltage_3p'], 1, ',', '.') . ' V';
             }
+            if (isset($trafo['current']) && $trafo['current'] !== '') {
+                $lvsbParts[] = number_format((float) $trafo['current'], 1, ',', '.') . ' A';
+            }
+            if (isset($trafo['power_factor']) && $trafo['power_factor'] !== '') {
+                $lvsbParts[] = 'PF ' . number_format((float) $trafo['power_factor'], 2, ',', '.');
+            } elseif ($capPfVal !== null && $capPfVal !== '') {
+                $lvsbParts[] = 'Cap PF ' . number_format((float) $capPfVal, 2, ',', '.');
+            }
+            $lvsbExtra = ! empty($lvsbParts) ? ' (' . implode(' | ', $lvsbParts) . ')' : '';
             $lines[] = "• 🎛️ *Panel LVSB:* ✅ Dicatat{$lvsbExtra} _({$time} WIB oleh {$user})_";
         } else {
             $lines[] = '• 🎛️ *Panel LVSB:* ❌ _Belum dicatat_';
@@ -340,6 +430,39 @@ class ExecutiveSummaryService
             $lines[] = "• 🔌 *Panel MVSB 20kV:* ✅ {$volt} | {$amp} _({$time} WIB oleh {$user})_";
         } else {
             $lines[] = '• 🔌 *Panel MVSB 20kV:* ❌ _Belum dicatat_';
+        }
+
+        // Trafo & Sistem Pendingin Ruangan (AC)
+        if ($d['is_trafo_recorded']) {
+            $trafoModel = $d['today_trafo'];
+            $user = $trafoModel?->user?->name ?? 'Teknisi';
+            $time = $trafoModel?->updated_at?->timezone('Asia/Jakarta')->format('H:i') ?? '-';
+            $maxA = $trafoModel->maxSuhuTrafoA();
+            $maxB = $trafoModel->maxSuhuTrafoB();
+            $threshA = $trafoModel->thresholdTrafoA();
+            $threshB = $trafoModel->thresholdTrafoB();
+            $hasAlert = in_array($threshA['level'], ['trip', 'alarm'], true) || in_array($threshB['level'], ['trip', 'alarm'], true);
+            $statusIcon = $hasAlert ? '⚠️' : '✅';
+            $maxAStr = $maxA !== null ? number_format($maxA, 1, ',', '.') . '°C' : '—';
+            $maxBStr = $maxB !== null ? number_format($maxB, 1, ',', '.') . '°C' : '—';
+            $acStr = $trafoModel->ac_suhu_ruangan !== null ? number_format($trafoModel->ac_suhu_ruangan, 1, ',', '.') . '°C' : '—';
+            $statusAStr = $trafoModel->trafo_a_status ?: '-';
+            $statusBStr = $trafoModel->trafo_b_status ?: '-';
+            $lines[] = "• 🔋 *Trafo & Pendingin:* {$statusIcon} Trafo A {$maxAStr} ({$statusAStr}) | Trafo B {$maxBStr} ({$statusBStr}) | AC {$acStr} _({$time} WIB oleh {$user})_";
+        } else {
+            $lines[] = '• 🔋 *Trafo & Pendingin:* ❌ _Belum dicatat_';
+        }
+
+        // kWh Meter PA (11 Panel Listrik Public Area)
+        $paKwhCount = $d['pa_kwh_recorded_count'];
+        $paKwhTotal = $d['pa_kwh_total_meters'];
+        if ($paKwhCount === $paKwhTotal) {
+            $lastInfo = $d['pa_kwh_last_time'] ? " _({$d['pa_kwh_last_time']} WIB oleh " . ($d['pa_kwh_last_user'] ?? 'Teknisi') . ')_' : '';
+            $lines[] = "• ⚡ *kWh Meter PA:* ✅ {$paKwhCount}/{$paKwhTotal} Panel Lengkap{$lastInfo}";
+        } elseif ($paKwhCount > 0) {
+            $lines[] = "• ⚡ *kWh Meter PA:* ⚠️ Sebagian ({$paKwhCount}/{$paKwhTotal} panel terisi)";
+        } else {
+            $lines[] = "• ⚡ *kWh Meter PA:* ❌ _Belum dicatat (0/{$paKwhTotal})_";
         }
 
         // Daily Log Book
@@ -386,6 +509,84 @@ class ExecutiveSummaryService
                 } else {
                     $lines[] = "   • {$label}: _Belum diisi_";
                 }
+            }
+        }
+
+        // Rincian kWh Meter PA (11 Panel Listrik Public Area) jika ada yang tercatat
+        if ($d['pa_kwh_recorded_count'] > 0) {
+            $lines[] = "⚡ *Rincian kWh Meter PA ({$d['pa_kwh_recorded_count']}/{$d['pa_kwh_total_meters']} Panel):*";
+            foreach ($d['pa_kwh_details'] as $item) {
+                $label = $item['meta']['label'];
+                $unit  = $item['meta']['unit'];
+                if ($item['recorded']) {
+                    $standStr = $item['stand_exact'] !== null
+                        ? PublicAreaMeterReading::formatActualValue($item['stand_exact']) . " {$unit}"
+                        : 'Foto Terlampir';
+                    if ($item['pemakaian_exact'] !== null) {
+                        $pemStr = PublicAreaMeterReading::formatActualValue($item['pemakaian_exact']) . " {$unit}";
+                        $lines[] = "   • {$label}: {$pemStr} _(Stand: {$standStr})_";
+                    } else {
+                        $lines[] = "   • {$label}: Stand {$standStr}";
+                    }
+                } else {
+                    $lines[] = "   • {$label}: _Belum diisi_";
+                }
+            }
+        }
+
+        // Rincian Trafo & Ruang Pendingin (AC) jika sudah tercatat
+        if ($d['is_trafo_recorded']) {
+            $trafoModel = $d['today_trafo'];
+            $threshA = $trafoModel->thresholdTrafoA();
+            $threshB = $trafoModel->thresholdTrafoB();
+            $fmtTemp = fn ($v) => $v !== null ? number_format((float) $v, 1, ',', '.') . '°C' : '—';
+
+            $lines[] = '🔋 *Rincian Trafo & Pendingin Ruangan (AC):*';
+            $trafoAMax = $fmtTemp($trafoModel->maxSuhuTrafoA());
+            $trafoACh = implode('/', [
+                $fmtTemp($trafoModel->trafo_a_suhu_ch1),
+                $fmtTemp($trafoModel->trafo_a_suhu_ch2),
+                $fmtTemp($trafoModel->trafo_a_suhu_ch3),
+            ]);
+            $trafoAExtras = array_filter([
+                $trafoModel->trafo_a_noise ? "Noise: {$trafoModel->trafo_a_noise}" : null,
+                $trafoModel->trafo_a_vrt_status ? "VRT: {$trafoModel->trafo_a_vrt_status}" . ($trafoModel->trafo_a_vrt_mode ? " ({$trafoModel->trafo_a_vrt_mode})" : '') : null,
+            ]);
+            $trafoAExtraStr = $trafoAExtras ? ' | ' . implode(' | ', $trafoAExtras) : '';
+            $lines[] = "   • *Trafo A:* " . ($trafoModel->trafo_a_status ?: '-') . " | Max {$trafoAMax} [{$threshA['label']}] (Ch1-3: {$trafoACh}){$trafoAExtraStr}";
+
+            $trafoBMax = $fmtTemp($trafoModel->maxSuhuTrafoB());
+            $trafoBCh = implode('/', [
+                $fmtTemp($trafoModel->trafo_b_suhu_ch1),
+                $fmtTemp($trafoModel->trafo_b_suhu_ch2),
+                $fmtTemp($trafoModel->trafo_b_suhu_ch3),
+            ]);
+            $trafoBExtras = array_filter([
+                $trafoModel->trafo_b_noise ? "Noise: {$trafoModel->trafo_b_noise}" : null,
+                $trafoModel->trafo_b_vrt_status ? "VRT: {$trafoModel->trafo_b_vrt_status}" . ($trafoModel->trafo_b_vrt_mode ? " ({$trafoModel->trafo_b_vrt_mode})" : '') : null,
+            ]);
+            $trafoBExtraStr = $trafoBExtras ? ' | ' . implode(' | ', $trafoBExtras) : '';
+            $lines[] = "   • *Trafo B:* " . ($trafoModel->trafo_b_status ?: '-') . " | Max {$trafoBMax} [{$threshB['label']}] (Ch1-3: {$trafoBCh}){$trafoBExtraStr}";
+
+            $acParts = array_filter([
+                $trafoModel->ac_status ?: null,
+                $trafoModel->ac_mode ?: null,
+                $trafoModel->ac_unit_beroperasi !== null ? "{$trafoModel->ac_unit_beroperasi} Unit" : null,
+            ]);
+            $acSuhuStr = $fmtTemp($trafoModel->ac_suhu_ruangan);
+            $acSetStr = $fmtTemp($trafoModel->ac_set_point_suhu);
+            $lines[] = "   • *Ruang Pendingin (AC):* " . (implode(', ', $acParts) ?: '-') . " | Suhu Ruang: {$acSuhuStr} (Set: {$acSetStr})";
+        }
+
+        // Cuplikan Call Back Report Lift (hanya tampil jika ada kejadian hari ini)
+        if ($d['callbacks_count'] > 0) {
+            $lines[] = '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━';
+            $lines[] = "🛗 *CALL BACK REPORT LIFT HARI INI ({$d['callbacks_count']} Kejadian):*";
+            foreach ($d['today_callbacks']->take(5) as $cb) {
+                $brandLabel = $cb->brand === 'hyundai' ? 'Hyundai' : 'Schindler';
+                $desc = mb_strimwidth((string) $cb->description_of_malfunction, 0, 45, '...');
+                $timeRange = $cb->time_out_of_service ? " _({$cb->time_out_of_service}" . ($cb->time_of_return_to_service ? " - {$cb->time_of_return_to_service}" : '') . ')_' : '';
+                $lines[] = " • [{$brandLabel} · {$cb->elevator_unit}] {$cb->category}: {$desc}{$timeRange}";
             }
         }
 
