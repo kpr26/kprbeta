@@ -128,6 +128,30 @@ class KwhMeterPaTest extends TestCase
             ->assertOk()
             ->assertSee('2,229528645')
             ->assertSee('608.013,525');
+
+        // Regresi artefak IEEE-754 float: angka 1 desimal seperti .9 / .1 / .3 harus tampil persis tanpa .900000000023
+        $this->actingAs($teknisi)->post(route('public-area.kwh-pa.store'), [
+            'meter_key' => 'db_lampu_penerangan_12',
+            'stand_meter' => '471092.1',
+            'foto' => $this->createFakePng('lampu12.png'),
+        ])->assertRedirect(route('public-area.kwh-pa.index'));
+
+        $this->actingAs($teknisi)->post(route('public-area.kwh-pa.store'), [
+            'meter_key' => 'mp_power_socket_11',
+            'stand_meter' => '138039,3',
+            'foto' => $this->createFakePng('socket11.png'),
+        ])->assertRedirect(route('public-area.kwh-pa.index'));
+
+        $this->assertSame('612.025,9', PublicAreaMeterReading::formatActualValue(612025.9));
+        $this->assertSame('612025.9', PublicAreaMeterReading::formatActualValue('612025.900000000000', true));
+        $this->assertSame('0.3', PublicAreaMeterReading::decimalSub('612026.200000000000', '612025.900000000000'));
+
+        $spvView = $this->actingAs($spv)->get(route('public-area.kwh-pa.index'));
+        $spvView->assertOk()
+            ->assertSee('471.092,1')
+            ->assertDontSee('471.092,099999999977')
+            ->assertSee('138.039,3')
+            ->assertDontSee('138.039,299999999988');
     }
 
     public function test_teknisi_is_restricted_to_today_new_input_and_cannot_go_below_prev_stand(): void

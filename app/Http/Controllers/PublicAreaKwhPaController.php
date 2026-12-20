@@ -121,12 +121,18 @@ class PublicAreaKwhPaController extends Controller
         foreach ($meters as $key => $meta) {
             $meterRows = $rows->where('meter_key', $key)->values();
             $usages = $meterRows->pluck('pemakaian')->filter(fn ($v) => $v !== null && $v >= 0);
-            $totalUsage = round((float) $meterRows->sum(fn ($r) => ($r->pemakaian ?? 0) > 0 ? $r->pemakaian : 0), 12);
+            $totalUsageExact = '0';
+            foreach ($meterRows as $mr) {
+                $uExact = $mr->pemakaian_exact ?? ($mr->pemakaian !== null ? (string) $mr->pemakaian : null);
+                if ($uExact !== null && PublicAreaMeterReading::decimalCompare($uExact, '0') > 0) {
+                    $totalUsageExact = PublicAreaMeterReading::decimalAdd($totalUsageExact, $uExact);
+                }
+            }
             $latest = $meterRows->sortByDesc('tanggal')->first() ?? $prevReadings[$key];
 
             $summaryPerMeter[$key] = [
                 'count'      => $meterRows->count(),
-                'totalUsage' => $totalUsage,
+                'totalUsage' => $totalUsageExact,
                 'avgUsage'   => $usages->count() > 0 ? round((float) $usages->avg(), 12) : 0,
                 'latest'     => $latest,
             ];
@@ -302,12 +308,13 @@ class PublicAreaKwhPaController extends Controller
             return back()->withInput()->withErrors(['foto' => $msg]);
         }
 
-        $standValue = round((float) $data['stand_meter'], 12);
+        $standStr = PublicAreaMeterReading::normalizeExactDecimal($data['stand_meter']) ?? '0';
         $prev = PublicAreaMeterReading::previousOf($targetDate, self::CATEGORY, $meterKey);
+        $prevStr = $prev?->exactStandValue();
         $allowReset = $canManage && $request->boolean('allow_reset');
 
-        if ($prev && $prev->stand_meter !== null && $standValue < (float) $prev->stand_meter && ! $allowReset) {
-            $prevFmt = PublicAreaMeterReading::formatActualValue((float) $prev->stand_meter);
+        if ($prev && $prevStr !== null && PublicAreaMeterReading::decimalCompare($standStr, $prevStr) < 0 && ! $allowReset) {
+            $prevFmt = PublicAreaMeterReading::formatActualValue($prevStr);
             $msg = "Nilai {$meta['label']} tidak boleh lebih kecil dari stand acuan sebelumnya ({$prevFmt} {$meta['unit']} pada {$prev->tanggal->format('d/m/Y')}).";
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json(['message' => $msg], 422);
@@ -321,7 +328,7 @@ class PublicAreaKwhPaController extends Controller
         $reading->meter_key = $meterKey;
         $reading->meter_name = $meta['name'];
         $reading->unit = $meta['unit'];
-        $reading->stand_meter = $standValue;
+        $reading->stand_meter = $standStr;
         $reading->catatan = $data['catatan'] ?? null;
         $reading->user_id = $existing?->user_id ?? auth()->id();
 
@@ -375,8 +382,10 @@ class PublicAreaKwhPaController extends Controller
             'color'    => '#eab308',
         ];
         $prev = PublicAreaMeterReading::previousOf($reading->tanggal->toDateString(), self::CATEGORY, $reading->meter_key);
-        $pemakaian = ($prev && $reading->stand_meter !== null && $prev->stand_meter !== null)
-            ? round((float) $reading->stand_meter - (float) $prev->stand_meter, 12)
+        $curStr = $reading->exactStandValue();
+        $prevStr = $prev?->exactStandValue();
+        $pemakaian = ($prevStr !== null && $curStr !== null)
+            ? PublicAreaMeterReading::decimalSub($curStr, $prevStr)
             : null;
 
         return view('public-area.kwh-pa.show', compact('reading', 'meta', 'prev', 'pemakaian'));
@@ -452,7 +461,7 @@ class PublicAreaKwhPaController extends Controller
         }
 
         $reading->tanggal = $tanggal;
-        $reading->stand_meter = round((float) $request->input('stand_meter'), 12);
+        $reading->stand_meter = PublicAreaMeterReading::normalizeExactDecimal($request->input('stand_meter')) ?? '0';
         $reading->catatan = $request->input('catatan');
         $reading->verified_at = now();
         $reading->verified_by = auth()->id();
@@ -574,7 +583,7 @@ class PublicAreaKwhPaController extends Controller
                 continue;
             }
 
-            $standNum = round((float) $val, 12);
+            $standStr = PublicAreaMeterReading::normalizeExactDecimal($val) ?? '0';
 
             $existing = PublicAreaMeterReading::where('category', self::CATEGORY)
                 ->where('meter_key', $key)
@@ -598,7 +607,7 @@ class PublicAreaKwhPaController extends Controller
                 [
                     'meter_name'  => $meta['name'],
                     'unit'        => $meta['unit'],
-                    'stand_meter' => $standNum,
+                    'stand_meter' => $standStr,
                     'foto'        => $fotoPath,
                     'catatan'     => $catatan[$key] ?? $existing?->catatan,
                     'user_id'     => $existing?->user_id ?? auth()->id(),
@@ -638,18 +647,22 @@ class PublicAreaKwhPaController extends Controller
             $next = PublicAreaMeterReading::nextOf($tanggal, self::CATEGORY, $key);
             $cur = $existing->get($key);
 
+            $curExact = $cur?->exactStandValue();
+            $prevExact = $prev?->exactStandValue();
+            $nextExact = $next?->exactStandValue();
+
             $payload[$key] = [
                 'unit'               => $meta['unit'],
                 'existing_stand'     => $cur?->stand_meter,
-                'existing_stand_raw' => $cur?->stand_meter !== null ? PublicAreaMeterReading::formatActualValue((float) $cur->stand_meter, true) : '',
+                'existing_stand_raw' => $curExact !== null ? PublicAreaMeterReading::formatActualValue($curExact, true) : '',
                 'existing_foto'      => $cur?->foto ? asset('storage/' . $cur->foto) : null,
                 'existing_notes'     => $cur?->catatan,
                 'prev_date'          => $prev?->tanggal?->format('d/m/Y'),
                 'prev_stand'         => $prev?->stand_meter,
-                'prev_stand_fmt'     => $prev?->stand_meter !== null ? PublicAreaMeterReading::formatActualValue((float) $prev->stand_meter) : null,
+                'prev_stand_fmt'     => $prevExact !== null ? PublicAreaMeterReading::formatActualValue($prevExact) : null,
                 'next_date'          => $next?->tanggal?->format('d/m/Y'),
                 'next_stand'         => $next?->stand_meter,
-                'next_stand_fmt'     => $next?->stand_meter !== null ? PublicAreaMeterReading::formatActualValue((float) $next->stand_meter) : null,
+                'next_stand_fmt'     => $nextExact !== null ? PublicAreaMeterReading::formatActualValue($nextExact) : null,
             ];
         }
 
@@ -678,11 +691,17 @@ class PublicAreaKwhPaController extends Controller
         $usageSummary = [];
         foreach ($meters as $key => $meta) {
             $mRows = $rows->where('meter_key', $key)->sortBy('tanggal')->values();
-            $totalUsage = round((float) $mRows->sum(fn ($r) => ($r->pemakaian ?? 0) > 0 ? $r->pemakaian : 0), 12);
+            $totalUsageExact = '0';
+            foreach ($mRows as $mr) {
+                $uExact = $mr->pemakaian_exact ?? ($mr->pemakaian !== null ? (string) $mr->pemakaian : null);
+                if ($uExact !== null && PublicAreaMeterReading::decimalCompare($uExact, '0') > 0) {
+                    $totalUsageExact = PublicAreaMeterReading::decimalAdd($totalUsageExact, $uExact);
+                }
+            }
             $usageSummary[$key] = [
                 'first'      => $mRows->first(),
                 'last'       => $mRows->last(),
-                'totalUsage' => $totalUsage,
+                'totalUsage' => $totalUsageExact,
                 'count'      => $mRows->count(),
             ];
         }

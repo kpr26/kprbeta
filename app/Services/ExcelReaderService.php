@@ -1031,8 +1031,8 @@ class ExcelReaderService
                 $styleIdx = (($meta['decimals'] ?? 1) >= 7) ? 4 : 5;
                 $rec = $dayEntries[$mKey] ?? null;
 
-                if ($rec && $rec->stand_meter !== null) {
-                    $numFormatted = \App\Models\PublicAreaMeterReading::formatActualValue((float) $rec->stand_meter, true);
+                if ($rec && $rec->exactStandValue() !== null) {
+                    $numFormatted = \App\Models\PublicAreaMeterReading::formatActualValue($rec->exactStandValue(), true);
                     $cellsXml .= "<c r=\"{$col}{$rowNum}\" s=\"{$styleIdx}\"><v>{$numFormatted}</v></c>";
                 } else {
                     $cellsXml .= "<c r=\"{$col}{$rowNum}\" s=\"{$styleIdx}\"/>";
@@ -1087,10 +1087,10 @@ class ExcelReaderService
         foreach ($meters as $mKey => $meta) {
             $sum = $usageSummary[$mKey] ?? [];
             $styleIdx = 4;
-            $firstVal = ($sum['first'] ?? null)?->stand_meter;
-            $lastVal = ($sum['last'] ?? null)?->stand_meter;
+            $firstVal = ($sum['first'] ?? null)?->exactStandValue();
+            $lastVal = ($sum['last'] ?? null)?->exactStandValue();
             $totUsage = $sum['totalUsage'] ?? null;
-            $fmtActual = fn ($v) => \App\Models\PublicAreaMeterReading::formatActualValue((float) $v, true);
+            $fmtActual = fn ($v) => \App\Models\PublicAreaMeterReading::formatActualValue($v, true);
 
             $cXml = "<c r=\"A{$rIdx}\" s=\"3\"><v>{$no}</v></c>" .
                 $strCell('B', $rIdx, $meta['name'], 6) .

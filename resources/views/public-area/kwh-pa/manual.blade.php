@@ -67,10 +67,13 @@
                 $cur = $existing->get($key);
                 $prev = $prevReadings[$key] ?? null;
                 $next = $nextReadings[$key] ?? null;
-                $curRaw = old("stands.{$key}", $cur?->stand_meter !== null ? \App\Models\PublicAreaMeterReading::formatActualValue((float) $cur->stand_meter, true) : '');
-                $prevRaw = $prev?->stand_meter !== null ? \App\Models\PublicAreaMeterReading::formatActualValue((float) $prev->stand_meter, true) : null;
-                $prevFmt = $prev?->stand_meter !== null ? \App\Models\PublicAreaMeterReading::formatActualValue((float) $prev->stand_meter) : null;
-                $nextFmt = $next?->stand_meter !== null ? \App\Models\PublicAreaMeterReading::formatActualValue((float) $next->stand_meter) : null;
+                $curExact = $cur?->exactStandValue();
+                $prevExact = $prev?->exactStandValue();
+                $nextExact = $next?->exactStandValue();
+                $curRaw = old("stands.{$key}", $curExact ?? '');
+                $prevRaw = $prevExact;
+                $prevFmt = $prevExact !== null ? \App\Models\PublicAreaMeterReading::formatActualValue($prevExact) : null;
+                $nextFmt = $nextExact !== null ? \App\Models\PublicAreaMeterReading::formatActualValue($nextExact) : null;
             @endphp
 
             <div class="kwhpa-manual-card" data-meter-key="{{ $key }}" style="background:var(--bg-card); border:1px solid {{ $meta['color'] }}44; border-top:4px solid {{ $meta['color'] }}; border-radius:12px; padding:16px; display:flex; flex-direction:column; gap:12px;">

@@ -2,7 +2,7 @@
 
 @php
     $canManage = auth()->user()->canManageKwhPa();
-    $fmt = fn ($v) => \App\Models\PublicAreaMeterReading::formatActualValue($v !== null ? (float) $v : null);
+    $fmt = fn ($v) => \App\Models\PublicAreaMeterReading::formatActualValue($v);
 @endphp
 
 @section('title', 'Detail ' . $reading->meter_name)
@@ -25,12 +25,12 @@
         <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:12px; padding:20px; box-shadow:var(--shadow-sm);">
             <div style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted); font-weight:700;">Stand Meter Tercatat</div>
             <div style="font-size:2.1rem; font-weight:800; color:var(--text-primary); margin:6px 0; font-variant-numeric:tabular-nums;">
-                {{ $fmt($reading->stand_meter) }} <small style="font-size:0.95rem; color:{{ $meta['color'] }};">{{ $reading->unit }}</small>
+                {{ $fmt($reading->exactStandValue()) }} <small style="font-size:0.95rem; color:{{ $meta['color'] }};">{{ $reading->unit }}</small>
             </div>
 
             <div style="border-top:1px solid var(--border); padding-top:12px; margin-top:12px; font-size:0.84rem; color:var(--text-secondary); line-height:1.6;">
-                <div>Acuan Stand Sebelumnya: <b>{{ $prev ? $fmt($prev->stand_meter) . ' ' . $reading->unit . ' (' . $prev->tanggal->format('d/m/Y') . ')' : '—' }}</b></div>
-                <div>Pemakaian: <b style="color:var(--accent);">{{ $pemakaian !== null ? ($pemakaian >= 0 ? '+' : '') . $fmt($pemakaian) . ' ' . $reading->unit : '—' }}</b></div>
+                <div>Acuan Stand Sebelumnya: <b>{{ $prev ? $fmt($prev->exactStandValue()) . ' ' . $reading->unit . ' (' . $prev->tanggal->format('d/m/Y') . ')' : '—' }}</b></div>
+                <div>Pemakaian: <b style="color:var(--accent);">{{ $pemakaian !== null ? ((float) $pemakaian >= 0 ? '+' : '') . $fmt($pemakaian) . ' ' . $reading->unit : '—' }}</b></div>
                 <div style="margin-top:6px;">Status Verifikasi:
                     @if($reading->isVerified())
                         <span class="badge badge-ok">✓ Terverifikasi {{ $reading->verified_at ? 'oleh ' . ($reading->verifier?->name ?? 'Admin') : '' }}</span>

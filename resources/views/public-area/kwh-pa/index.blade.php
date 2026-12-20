@@ -209,12 +209,14 @@
         <div class="kwhpa-cards-grid" id="kwhPaCardsGrid">
             @foreach($meters as $meterKey => $meta)
                 @php
-                    $fmt = fn ($v) => \App\Models\PublicAreaMeterReading::formatActualValue($v !== null ? (float) $v : null);
+                    $fmt = fn ($v) => \App\Models\PublicAreaMeterReading::formatActualValue($v);
                     $rec = $todayReadings->get($meterKey);
                     $prev = $prevReadings[$meterKey] ?? null;
-                    $prevRaw = $prev?->stand_meter !== null ? \App\Models\PublicAreaMeterReading::formatActualValue((float) $prev->stand_meter, true) : '';
-                    $todayUsage = ($rec && $prev && $rec->stand_meter !== null && $prev->stand_meter !== null)
-                        ? round((float) $rec->stand_meter - (float) $prev->stand_meter, 12)
+                    $prevExact = $prev?->exactStandValue();
+                    $recExact = $rec?->exactStandValue();
+                    $prevRaw = $prevExact ?? '';
+                    $todayUsage = ($recExact !== null && $prevExact !== null)
+                        ? \App\Models\PublicAreaMeterReading::decimalSub($recExact, $prevExact)
                         : null;
                 @endphp
 
@@ -254,8 +256,8 @@
                                 <span style="font-size:0.72rem; color:var(--text-muted);">{{ $prev ? $prev->tanggal->translatedFormat('d M Y') : 'Belum ada data' }}</span>
                             </div>
                             <div style="font-size:1.05rem; font-weight:800; color:var(--text-primary); margin-top:3px; font-variant-numeric:tabular-nums;">
-                                @if($prev && $prev->stand_meter !== null)
-                                    {{ $fmt($prev->stand_meter) }} <small style="color:{{ $meta['color'] }}; font-weight:700;">{{ $meta['unit'] }}</small>
+                                @if($prevExact !== null)
+                                    {{ $fmt($prevExact) }} <small style="color:{{ $meta['color'] }}; font-weight:700;">{{ $meta['unit'] }}</small>
                                 @else
                                     <span style="font-size:0.82rem; font-weight:500; color:var(--text-muted);">Belum ada pencatatan sebelumnya</span>
                                 @endif
@@ -267,12 +269,12 @@
                                 <div style="display:flex; justify-content:space-between; align-items:baseline;">
                                     <span style="font-size:0.76rem; color:var(--text-muted);">Stand Hari Ini:</span>
                                     <span style="font-size:1.2rem; font-weight:800; color:var(--text-primary); font-variant-numeric:tabular-nums;">
-                                        {{ $fmt($rec->stand_meter) }} <small style="font-size:0.78rem; color:{{ $meta['color'] }};">{{ $meta['unit'] }}</small>
+                                        {{ $fmt($recExact) }} <small style="font-size:0.78rem; color:{{ $meta['color'] }};">{{ $meta['unit'] }}</small>
                                     </span>
                                 </div>
                                 @if($todayUsage !== null)
                                     <div style="font-size:0.76rem; color:#10b981; font-weight:700; text-align:right; margin-top:2px;">
-                                        Pemakaian: {{ $todayUsage >= 0 ? '+' : '' }}{{ $fmt($todayUsage) }} {{ $meta['unit'] }}
+                                        Pemakaian: {{ (float) $todayUsage >= 0 ? '+' : '' }}{{ $fmt($todayUsage) }} {{ $meta['unit'] }}
                                     </div>
                                 @endif
                                 <div style="display:flex; justify-content:space-between; font-size:0.73rem; color:var(--text-muted); margin-top:6px;">
@@ -471,8 +473,10 @@
                             @foreach($meters as $mKey => $meta)
                                 @php
                                     $cell = $dayCells->get($mKey);
-                                    $cellFmt = $cell ? \App\Models\PublicAreaMeterReading::formatActualValue((float) $cell->stand_meter) : null;
-                                    $usageFmt = ($cell && $cell->pemakaian !== null) ? \App\Models\PublicAreaMeterReading::formatActualValue((float) $cell->pemakaian) : null;
+                                    $cellExact = $cell?->exactStandValue();
+                                    $cellFmt = $cellExact !== null ? \App\Models\PublicAreaMeterReading::formatActualValue($cellExact) : null;
+                                    $usageRaw = $cell ? ($cell->pemakaian_exact ?? $cell->pemakaian) : null;
+                                    $usageFmt = $usageRaw !== null ? \App\Models\PublicAreaMeterReading::formatActualValue($usageRaw) : null;
                                 @endphp
                                 <td style="text-align:right; font-variant-numeric:tabular-nums;">
                                     @if($cell)
@@ -533,17 +537,47 @@ function filterKwhPaCards(floor, btn) {
     });
 }
 
+function normalizeKwhPaDecimalStr(v) {
+    if (v === null || v === undefined) return '';
+    let s = String(v).trim().replace(/\s+/g, '');
+    if (!s) return '';
+    const hasDot = s.includes('.');
+    const hasComma = s.includes(',');
+    if (hasDot && hasComma) {
+        if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
+            s = s.replace(/\./g, '').replace(',', '.');
+        } else {
+            s = s.replace(/,/g, '');
+        }
+    } else if (hasComma) {
+        s = s.replace(',', '.');
+    }
+    return s;
+}
+
 function parseKwhPaDecimal(v) {
-    if (!v) return NaN;
-    const s = String(v).trim().replace(/\s+/g, '').replace(',', '.');
-    return Number(s);
+    const s = normalizeKwhPaDecimalStr(v);
+    if (!s) return NaN;
+    const n = Number(s);
+    return isNaN(n) ? NaN : n;
+}
+
+function fmtKwhPaDecimalStr(str) {
+    const s = normalizeKwhPaDecimalStr(str);
+    if (!s) return '';
+    const neg = s.startsWith('-');
+    const unsigned = neg ? s.slice(1) : s;
+    const parts = unsigned.split('.');
+    const intRaw = (parts[0] || '0').replace(/^0+(?=\d)/, '') || '0';
+    const intFmt = intRaw.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const frac = parts[1] !== undefined ? parts[1].replace(/0+$/, '') : '';
+    const out = frac !== '' ? (intFmt + ',' + frac) : intFmt;
+    return neg && out !== '0' ? ('-' + out) : out;
 }
 
 function fmtKwhPaActual(val) {
-    const clean = Number(Number(val).toFixed(10));
-    const parts = String(clean).split('.');
-    const intFmt = Number(parts[0]).toLocaleString('id-ID');
-    return parts[1] !== undefined ? (intFmt + ',' + parts[1]) : intFmt;
+    const clean = Number(Number(val).toFixed(12));
+    return fmtKwhPaDecimalStr(String(clean));
 }
 
 document.querySelectorAll('.kwhpa-stand-input').forEach(inp => {
@@ -552,16 +586,17 @@ document.querySelectorAll('.kwhpa-stand-input').forEach(inp => {
     if (!hint) return;
 
     const update = () => {
+        const curStr = normalizeKwhPaDecimalStr(inp.value);
         const prev = parseKwhPaDecimal(inp.dataset.prev);
-        const cur = parseKwhPaDecimal(inp.value);
+        const cur = parseKwhPaDecimal(curStr);
         const unit = inp.dataset.unit || 'kWh';
 
-        if (isNaN(cur)) {
+        if (!curStr || isNaN(cur)) {
             hint.textContent = '';
             return;
         }
         if (isNaN(prev)) {
-            hint.innerHTML = `<span style="color:var(--text-secondary);">Nilai: <b>${fmtKwhPaActual(cur)} ${unit}</b></span>`;
+            hint.innerHTML = `<span style="color:var(--text-secondary);">Nilai: <b>${fmtKwhPaDecimalStr(curStr)} ${unit}</b></span>`;
             return;
         }
 
@@ -571,15 +606,7 @@ document.querySelectorAll('.kwhpa-stand-input').forEach(inp => {
             return;
         }
 
-        const prevIntDigits = Math.floor(Math.abs(prev)).toString().length;
-        const curIntDigits = Math.floor(Math.abs(cur)).toString().length;
-        const warnJump = (prev >= 100 && curIntDigits !== prevIntDigits) || (prev > 0 && cur > prev * 1.35);
-
-        if (warnJump) {
-            hint.innerHTML = `<span style="color:#f59e0b; font-weight:700;">⚠ Periksa digit/koma! Acuan: ${fmtKwhPaActual(prev)} ${unit}</span>`;
-        } else {
-            hint.innerHTML = `<span style="color:#10b981; font-weight:700;">✓ Pemakaian: +${fmtKwhPaActual(diff)} ${unit}</span>`;
-        }
+        hint.innerHTML = `<span style="color:#10b981; font-weight:700;">✓ Pemakaian: +${fmtKwhPaActual(diff)} ${unit}</span>`;
     };
 
     inp.addEventListener('input', update);

@@ -1,9 +1,9 @@
 @extends('layouts.panel')
 
 @php
-    $fmt = fn ($v) => \App\Models\PublicAreaMeterReading::formatActualValue($v !== null ? (float) $v : null);
-    $rawVal = old('stand_meter', $reading->stand_meter !== null ? \App\Models\PublicAreaMeterReading::formatActualValue((float) $reading->stand_meter, true) : '');
-    $prevRaw = $last?->stand_meter !== null ? \App\Models\PublicAreaMeterReading::formatActualValue((float) $last->stand_meter, true) : '';
+    $fmt = fn ($v) => \App\Models\PublicAreaMeterReading::formatActualValue($v);
+    $rawVal = old('stand_meter', $reading->exactStandValue() ?? '');
+    $prevRaw = $last?->exactStandValue() ?? '';
 @endphp
 
 @section('title', 'Edit ' . $meter['name'])
@@ -54,8 +54,8 @@
         <div class="field">
             <label>Acuan Stand Sebelumnya</label>
             <div class="input" style="background:rgba(16,185,129,0.08); border-color:rgba(16,185,129,0.35);">
-                @if ($last && $last->stand_meter !== null)
-                    <b>{{ $fmt($last->stand_meter) }} {{ $meter['unit'] }}</b> ({{ $last->tanggal->translatedFormat('d M Y') }})
+                @if ($last && $last->exactStandValue() !== null)
+                    <b>{{ $fmt($last->exactStandValue()) }} {{ $meter['unit'] }}</b> ({{ $last->tanggal->translatedFormat('d M Y') }})
                 @else
                     Belum ada pencatatan sebelumnya
                 @endif

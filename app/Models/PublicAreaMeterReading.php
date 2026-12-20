@@ -261,26 +261,143 @@ class PublicAreaMeterReading extends Model
     }
 
     /**
-     * Format angka stand / pemakaian aktual tanpa membatasi jumlah angka di belakang koma.
+     * Ambil nilai string desimal persis dari DB/atribut tanpa konversi float IEEE-754.
      */
-    public static function formatActualValue(?float $value, bool $forInput = false): string
+    public function exactStandValue(): ?string
     {
-        if ($value === null) {
-            return $forInput ? '' : '—';
+        if (! $this->exists || $this->isDirty('stand_meter')) {
+            $raw = $this->attributes['stand_meter'] ?? $this->stand_meter;
+        } else {
+            $raw = $this->getRawOriginal('stand_meter') ?? $this->stand_meter;
         }
 
-        $fixed = number_format($value, 12, '.', '');
-        $trimmed = rtrim(rtrim($fixed, '0'), '.');
-        if ($trimmed === '' || $trimmed === '-0') {
-            $trimmed = '0';
+        return static::normalizeExactDecimal($raw);
+    }
+
+    /**
+     * Normalisasi int|float|string desimal menjadi string angka persis tanpa padding 0
+     * dan tanpa noise biner IEEE-754 (misal .900000000023).
+     */
+    public static function normalizeExactDecimal(int|float|string|null $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        if (is_int($value)) {
+            return (string) $value;
+        }
+
+        if (is_float($value)) {
+            if (! is_finite($value)) {
+                return null;
+            }
+            $s = (string) $value;
+        } else {
+            $s = trim(str_replace(' ', '', $value));
+            if ($s === '') {
+                return null;
+            }
+        }
+
+        // Tangani notasi ilmiah (misal 1.0E-6) agar tampil desimal biasa
+        if (stripos($s, 'e') !== false && preg_match('/^([+-]?)(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$/', $s, $m)) {
+            $sign = $m[1] === '-' ? '-' : '';
+            $digits = $m[2] . ($m[3] ?? '');
+            $fracLen = isset($m[3]) ? strlen($m[3]) : 0;
+            $exp = (int) $m[4] - $fracLen;
+
+            if ($exp >= 0) {
+                $s = $sign . $digits . str_repeat('0', $exp);
+            } else {
+                $pos = strlen($digits) + $exp;
+                if ($pos <= 0) {
+                    $s = $sign . '0.' . str_repeat('0', abs($pos)) . $digits;
+                } else {
+                    $s = $sign . substr($digits, 0, $pos) . '.' . substr($digits, $pos);
+                }
+            }
+        }
+
+        $s = ltrim($s, '+');
+        if (str_contains($s, '.')) {
+            $s = rtrim(rtrim($s, '0'), '.');
+        }
+
+        if ($s === '' || $s === '-0' || $s === '-') {
+            return '0';
+        }
+
+        return $s;
+    }
+
+    public static function decimalCompare(int|float|string $a, int|float|string $b): int
+    {
+        $sa = static::normalizeExactDecimal($a) ?? '0';
+        $sb = static::normalizeExactDecimal($b) ?? '0';
+
+        if (function_exists('bccomp')) {
+            return bccomp($sa, $sb, 12);
+        }
+
+        $fa = (float) $sa;
+        $fb = (float) $sb;
+        return $fa < $fb ? -1 : ($fa > $fb ? 1 : 0);
+    }
+
+    public static function decimalSub(int|float|string $a, int|float|string $b): string
+    {
+        $sa = static::normalizeExactDecimal($a) ?? '0';
+        $sb = static::normalizeExactDecimal($b) ?? '0';
+
+        if (function_exists('bcsub')) {
+            return static::normalizeExactDecimal(bcsub($sa, $sb, 12)) ?? '0';
+        }
+
+        return static::normalizeExactDecimal(round((float) $sa - (float) $sb, 10)) ?? '0';
+    }
+
+    public static function decimalAdd(int|float|string $a, int|float|string $b): string
+    {
+        $sa = static::normalizeExactDecimal($a) ?? '0';
+        $sb = static::normalizeExactDecimal($b) ?? '0';
+
+        if (function_exists('bcadd')) {
+            return static::normalizeExactDecimal(bcadd($sa, $sb, 12)) ?? '0';
+        }
+
+        return static::normalizeExactDecimal(round((float) $sa + (float) $sb, 10)) ?? '0';
+    }
+
+    /**
+     * Format angka stand / pemakaian aktual tanpa mengubah jumlah angka di belakang koma
+     * dan tanpa artefak float IEEE-754.
+     */
+    public static function formatActualValue(int|float|string|null $value, bool $forInput = false): string
+    {
+        $trimmed = static::normalizeExactDecimal($value);
+        if ($trimmed === null) {
+            return $forInput ? '' : '—';
         }
 
         if ($forInput) {
             return $trimmed;
         }
 
-        $parts = explode('.', $trimmed, 2);
-        $intFmt = number_format((float) $parts[0], 0, ',', '.');
+        $neg = str_starts_with($trimmed, '-');
+        $unsigned = $neg ? substr($trimmed, 1) : $trimmed;
+        $parts = explode('.', $unsigned, 2);
+
+        $intPart = ltrim($parts[0], '0');
+        if ($intPart === '') {
+            $intPart = '0';
+        }
+
+        // Sisipkan pemisah ribuan '.' pada string integer agar aman untuk angka berapapun panjangnya
+        $intFmt = strrev(implode('.', str_split(strrev($intPart), 3)));
+        if ($neg && ($intFmt !== '0' || isset($parts[1]))) {
+            $intFmt = '-' . $intFmt;
+        }
 
         return isset($parts[1]) ? ($intFmt . ',' . $parts[1]) : $intFmt;
     }
@@ -391,7 +508,7 @@ class PublicAreaMeterReading extends Model
 
         foreach ($meters as $key => $meta) {
             $prevReadings[$key] = static::previousOf($startDate, $category, $key);
-            $cumSums[$key] = 0.0;
+            $cumSums[$key] = $category === 'kwh_pa' ? '0' : 0.0;
         }
 
         foreach ($rows as $row) {
@@ -399,17 +516,39 @@ class PublicAreaMeterReading extends Model
             $precision = $category === 'kwh_pa' ? 12 : (int) ($meters[$key]['decimals'] ?? 2);
             $prev = $prevReadings[$key] ?? null;
 
-            if ($row->stand_meter !== null && $prev && $prev->stand_meter !== null) {
-                $row->pemakaian = round($row->stand_meter - $prev->stand_meter, $precision);
-            } else {
-                $row->pemakaian = null;
-            }
+            if ($category === 'kwh_pa') {
+                $curExact = $row->exactStandValue();
+                $prevExact = $prev?->exactStandValue();
+                if ($curExact !== null && $prevExact !== null) {
+                    $row->pemakaian_exact = static::decimalSub($curExact, $prevExact);
+                    $row->pemakaian = (float) $row->pemakaian_exact;
+                } else {
+                    $row->pemakaian_exact = null;
+                    $row->pemakaian = null;
+                }
 
-            if ($row->pemakaian !== null) {
-                $cumSums[$key] = round(($cumSums[$key] ?? 0) + $row->pemakaian, $precision);
-                $row->cum_usage = $cumSums[$key];
+                if ($row->pemakaian_exact !== null) {
+                    $cumSums[$key] = static::decimalAdd($cumSums[$key] ?? '0', $row->pemakaian_exact);
+                    $row->cum_usage_exact = $cumSums[$key];
+                    $row->cum_usage = (float) $cumSums[$key];
+                } else {
+                    $hasCum = static::decimalCompare($cumSums[$key] ?? '0', '0') > 0;
+                    $row->cum_usage_exact = $hasCum ? $cumSums[$key] : null;
+                    $row->cum_usage = $hasCum ? (float) $cumSums[$key] : null;
+                }
             } else {
-                $row->cum_usage = ($cumSums[$key] ?? 0) > 0 ? $cumSums[$key] : null;
+                if ($row->stand_meter !== null && $prev && $prev->stand_meter !== null) {
+                    $row->pemakaian = round($row->stand_meter - $prev->stand_meter, $precision);
+                } else {
+                    $row->pemakaian = null;
+                }
+
+                if ($row->pemakaian !== null) {
+                    $cumSums[$key] = round(($cumSums[$key] ?? 0) + $row->pemakaian, $precision);
+                    $row->cum_usage = $cumSums[$key];
+                } else {
+                    $row->cum_usage = ($cumSums[$key] ?? 0) > 0 ? $cumSums[$key] : null;
+                }
             }
 
             $prevReadings[$key] = $row;

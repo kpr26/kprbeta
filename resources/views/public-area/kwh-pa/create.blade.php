@@ -3,9 +3,9 @@
 @php
     $isSuperAdmin = auth()->user()->isSuperAdmin();
     $photoRequired = ! $isSuperAdmin && empty($reading->foto);
-    $fmt = fn ($v) => \App\Models\PublicAreaMeterReading::formatActualValue($v !== null ? (float) $v : null);
-    $rawVal = old('stand_meter', $reading->stand_meter !== null ? \App\Models\PublicAreaMeterReading::formatActualValue((float) $reading->stand_meter, true) : '');
-    $prevRaw = $last?->stand_meter !== null ? \App\Models\PublicAreaMeterReading::formatActualValue((float) $last->stand_meter, true) : '';
+    $fmt = fn ($v) => \App\Models\PublicAreaMeterReading::formatActualValue($v);
+    $rawVal = old('stand_meter', $reading->exactStandValue() ?? '');
+    $prevRaw = $last?->exactStandValue() ?? '';
 @endphp
 
 @section('title', 'Input ' . $meter['name'])
@@ -63,9 +63,9 @@
 
         <div style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.35); border-radius:10px; padding:14px;">
             <div style="font-size:0.72rem; text-transform:uppercase; color:#10b981; font-weight:700;">Acuan Stand Sebelumnya (Wajib Perhatikan Satuan)</div>
-            @if ($last && $last->stand_meter !== null)
+            @if ($last && $last->exactStandValue() !== null)
                 <div style="font-size:1.25rem; font-weight:800; color:var(--text-primary); margin-top:4px; font-variant-numeric:tabular-nums;">
-                    {{ $fmt($last->stand_meter) }} <span style="font-size:0.85rem; color:{{ $meter['color'] }};">{{ $meter['unit'] }}</span>
+                    {{ $fmt($last->exactStandValue()) }} <span style="font-size:0.85rem; color:{{ $meter['color'] }};">{{ $meter['unit'] }}</span>
                 </div>
                 <div style="font-size:0.76rem; color:var(--text-muted); margin-top:2px;">
                     Dicatat {{ $last->tanggal->translatedFormat('d F Y') }} &middot; Format input: <code>{{ $prevRaw }}</code>
@@ -160,31 +160,61 @@
     const inp = document.getElementById('stand_meter');
     const hint = document.getElementById('kwhPaSingleDiffHint');
 
+    function normalizeDecimalStr(v) {
+        if (v === null || v === undefined) return '';
+        let s = String(v).trim().replace(/\s+/g, '');
+        if (!s) return '';
+        const hasDot = s.includes('.');
+        const hasComma = s.includes(',');
+        if (hasDot && hasComma) {
+            if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
+                s = s.replace(/\./g, '').replace(',', '.');
+            } else {
+                s = s.replace(/,/g, '');
+            }
+        } else if (hasComma) {
+            s = s.replace(',', '.');
+        }
+        return s;
+    }
+
     function parseNum(v) {
-        if (!v) return NaN;
-        const s = String(v).trim().replace(/\s+/g, '').replace(',', '.');
+        const s = normalizeDecimalStr(v);
+        if (!s) return NaN;
         return Number(s);
     }
 
+    function fmtDecimalStr(str) {
+        const s = normalizeDecimalStr(str);
+        if (!s) return '';
+        const neg = s.startsWith('-');
+        const unsigned = neg ? s.slice(1) : s;
+        const parts = unsigned.split('.');
+        const intRaw = (parts[0] || '0').replace(/^0+(?=\d)/, '') || '0';
+        const intFmt = intRaw.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        const frac = parts[1] !== undefined ? parts[1].replace(/0+$/, '') : '';
+        const out = frac !== '' ? (intFmt + ',' + frac) : intFmt;
+        return neg && out !== '0' ? ('-' + out) : out;
+    }
+
     function fmtActual(val) {
-        const clean = Number(Number(val).toFixed(10));
-        const parts = String(clean).split('.');
-        const intFmt = Number(parts[0]).toLocaleString('id-ID');
-        return parts[1] !== undefined ? (intFmt + ',' + parts[1]) : intFmt;
+        const clean = Number(Number(val).toFixed(12));
+        return fmtDecimalStr(String(clean));
     }
 
     function updateDiff() {
         if (!inp || !hint) return;
+        const curStr = normalizeDecimalStr(inp.value);
         const prev = parseNum(inp.dataset.prev);
-        const cur = parseNum(inp.value);
+        const cur = parseNum(curStr);
         const unit = inp.dataset.unit || 'kWh';
 
-        if (isNaN(cur)) {
+        if (!curStr || isNaN(cur)) {
             hint.textContent = '';
             return;
         }
         if (isNaN(prev)) {
-            hint.innerHTML = `<span style="color:var(--text-secondary);">Angka dicatat: <b>${fmtActual(cur)} ${unit}</b></span>`;
+            hint.innerHTML = `<span style="color:var(--text-secondary);">Angka dicatat: <b>${fmtDecimalStr(curStr)} ${unit}</b></span>`;
             return;
         }
 
@@ -194,15 +224,7 @@
             return;
         }
 
-        const prevIntDigits = Math.floor(Math.abs(prev)).toString().length;
-        const curIntDigits = Math.floor(Math.abs(cur)).toString().length;
-        const warnJump = (prev >= 100 && curIntDigits !== prevIntDigits) || (prev > 0 && cur > prev * 1.35);
-
-        if (warnJump) {
-            hint.innerHTML = `<span style="color:#f59e0b; font-weight:700;">⚠ Selisih sangat besar (+${fmtActual(diff)} ${unit}) atau jumlah digit berbeda dari acuan (${fmtActual(prev)} ${unit}). Pastikan letak koma/angka benar!</span>`;
-        } else {
-            hint.innerHTML = `<span style="color:#10b981; font-weight:700;">✓ Pemakaian dari stand sebelumnya: +${fmtActual(diff)} ${unit}</span>`;
-        }
+        hint.innerHTML = `<span style="color:#10b981; font-weight:700;">✓ Pemakaian dari stand sebelumnya: +${fmtActual(diff)} ${unit}</span>`;
     }
 
     if (inp) {
