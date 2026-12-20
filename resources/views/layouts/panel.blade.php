@@ -113,7 +113,7 @@
 
         @php
             $isLogsheetGroupActive = request()->routeIs('logsheet.hub', 'logsheet.create', 'logsheet.create.*', 'logsheet.index', 'logsheet.show', 'logsheet.edit');
-            $isPublicAreaGroupActive = request()->routeIs('public-area.index', 'public-area.show', 'public-area.water.*', 'public-area.lvsb.*', 'public-area.electricity.*', 'public-area.mvsb.*', 'public-area.trafo.*')
+            $isPublicAreaGroupActive = request()->routeIs('public-area.index', 'public-area.show', 'public-area.water.*', 'public-area.lvsb.*', 'public-area.electricity.*', 'public-area.mvsb.*', 'public-area.trafo.*', 'public-area.kwh-pa.*')
                 && !request()->routeIs('public-area.manual.*', 'public-area.bulk.*');
             $isBillingGroupActive = request()->routeIs('billing.*');
             $isManualAdminGroupActive = request()->routeIs('logsheet.manual.*', 'logsheet.bulk.*', 'public-area.manual.*', 'public-area.bulk.*');
@@ -211,6 +211,11 @@
                             Trafo
                         </a>
                         @endif
+
+                        <a href="{{ route('public-area.kwh-pa.index') }}" class="nav-item nav-item--nested {{ request()->routeIs('public-area.kwh-pa.*') ? 'nav-item--active' : '' }}">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" style="color:#10b981;"><path d="M11.983 1.907a.75.75 0 0 0-1.292-.657l-8.5 9.5A.75.75 0 0 0 2.75 12h6.572l-1.305 6.093a.75.75 0 0 0 1.292.657l8.5-9.5A.75.75 0 0 0 17.25 8h-6.572l1.305-6.093Z"/></svg>
+                            kWh Meter PA
+                        </a>
                     </div>
                 </div>
             </div>

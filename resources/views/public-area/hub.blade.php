@@ -238,6 +238,50 @@
             </a>
         </div>
         @endif
+
+        {{-- 5. SUB MENU: KWH METER PA (11 PANEL ELECTRICITY PUBLIC AREA) --}}
+        <div class="logsheet-choice-card" style="border-top: 4px solid #10b981;">
+            <div>
+                <div class="choice-card-head">
+                    <div class="choice-icon-wrap" style="background:rgba(16,185,129,0.12); color:#10b981; border:1px solid rgba(16,185,129,0.35);">
+                        <svg viewBox="0 0 20 20" fill="currentColor">
+                            <path d="M11.983 1.907a.75.75 0 0 0-1.292-.657l-8.5 9.5A.75.75 0 0 0 2.75 12h6.572l-1.305 6.093a.75.75 0 0 0 1.292.657l8.5-9.5A.75.75 0 0 0 17.25 8h-6.572l1.305-6.093Z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="choice-title">kWh Meter PA</h3>
+                        <span class="choice-subtitle" style="color:#10b981;">11 Panel Electricity Public Area (GWh / MWh / kWh)</span>
+                    </div>
+                </div>
+
+                <p class="choice-desc">
+                    Pencatatan 11 titik panel listrik area publik (Lt. 60, Lt. 12, Lt. 11, Lt. 9, &amp; Lt. B1-10) sesuai template <b>Electricity Public Area</b> beserta acuan stand sebelumnya &amp; foto.
+                </p>
+
+                <div class="choice-status-box">
+                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                        <span class="choice-status-label">Status Hari Ini</span>
+                        @if(($kwhPaCountDone ?? 0) === ($kwhPaTotalCount ?? 11))
+                            <span class="badge badge-ok" style="font-size:0.75rem;">✓ Lengkap ({{ $kwhPaCountDone ?? 0 }}/{{ $kwhPaTotalCount ?? 11 }})</span>
+                        @elseif(($kwhPaCountDone ?? 0) > 0)
+                            <span class="badge badge-wait" style="font-size:0.75rem;">Sebagian ({{ $kwhPaCountDone ?? 0 }}/{{ $kwhPaTotalCount ?? 11 }})</span>
+                        @else
+                            <span class="badge badge-wait" style="font-size:0.75rem;">Belum Dicatat (0/{{ $kwhPaTotalCount ?? 11 }})</span>
+                        @endif
+                    </div>
+                    <div style="font-size:0.82rem; color:var(--text-secondary);">
+                        {{ auth()->user()->isGm() ? 'Mode Lihat (GM): Pantau rekap panel & grafik pemakaian.' : 'Dilengkapi acuan stand sebelumnya untuk mencegah salah input.' }}
+                    </div>
+                </div>
+            </div>
+
+            <a href="{{ route('public-area.kwh-pa.index') }}" class="choice-btn-cta" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff !important; border:none;">
+                <span>Buka Sub Menu kWh Meter PA</span>
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M3 10a.75.75 0 0 1 .75-.75h10.638L10.23 5.29a.75.75 0 1 1 1.04-1.08l5.5 5.25a.75.75 0 0 1 0 1.08l-5.5 5.25a.75.75 0 1 1-1.04-1.08l4.158-3.96H3.75A.75.75 0 0 1 3 10Z" clip-rule="evenodd"/>
+                </svg>
+            </a>
+        </div>
     </div>
 </div>
 @endsection

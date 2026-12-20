@@ -870,4 +870,268 @@ class ExcelReaderService
 
         return $content;
     }
+
+    /**
+     * Generate file Excel (.xlsx) kWh Meter PA sesuai template ELECTRICITY PUBLIC AREA terlampir.
+     */
+    public function generateKwhPaExportXlsx(Carbon $startDate, Carbon $endDate, $readings, array $usageSummary = []): string
+    {
+        $meters = \App\Models\PublicAreaMeterReading::kwhPaMeters();
+        $byDateAndKey = [];
+        foreach ($readings as $r) {
+            $dKey = $r->tanggal instanceof Carbon ? $r->tanggal->format('Y-m-d') : substr((string) $r->tanggal, 0, 10);
+            $byDateAndKey[$dKey][$r->meter_key] = $r;
+        }
+
+        $indoMonths = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+        ];
+        $fmtIndoDate = function (Carbon $dt) use ($indoMonths): string {
+            return sprintf('%02d %s %04d', $dt->day, $indoMonths[$dt->month] ?? $dt->format('F'), $dt->year);
+        };
+
+        $tempFile = tempnam(sys_get_temp_dir(), 'kpr_kwhpa_xlsx_');
+        $zip = new ZipArchive();
+        $zip->open($tempFile, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+
+        $contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' .
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' .
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' .
+            '<Default Extension="xml" ContentType="application/xml"/>' .
+            '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' .
+            '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' .
+            '<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' .
+            '<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>' .
+            '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' .
+            '</Types>';
+        $zip->addFromString('[Content_Types].xml', $contentTypes);
+
+        $rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' .
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' .
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' .
+            '</Relationships>';
+        $zip->addFromString('_rels/.rels', $rels);
+
+        $wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' .
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' .
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' .
+            '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>' .
+            '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>' .
+            '<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' .
+            '</Relationships>';
+        $zip->addFromString('xl/_rels/workbook.xml.rels', $wbRels);
+
+        $workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' .
+            '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' .
+            '<sheets>' .
+            '<sheet name="Sheet1" sheetId="1" r:id="rId1"/>' .
+            '<sheet name="Rekap Pemakaian" sheetId="2" r:id="rId2"/>' .
+            '</sheets>' .
+            '</workbook>';
+        $zip->addFromString('xl/workbook.xml', $workbook);
+
+        // Style indexes:
+        // 0: default
+        // 1: Yellow top banner ELECTRICITY PUBLIC AREA (#FFFF00, bold 12pt center border)
+        // 2: Column header wrapped center border bold
+        // 3: Date column B center border
+        // 4: Numeric 7 decimals (0.0000000) right border
+        // 5: Numeric 1 decimal (0.0) right border
+        // 6: Left text border (Rekap sheet)
+        $styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' .
+            '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' .
+            '<numFmts count="2">' .
+            '<numFmt numFmtId="164" formatCode="0.0000000"/>' .
+            '<numFmt numFmtId="165" formatCode="0.0"/>' .
+            '</numFmts>' .
+            '<fonts count="3">' .
+            '<font><sz val="10"/><name val="Calibri"/></font>' .
+            '<font><b/><sz val="10"/><name val="Calibri"/></font>' .
+            '<font><b/><sz val="12"/><name val="Calibri"/></font>' .
+            '</fonts>' .
+            '<fills count="4">' .
+            '<fill><patternFill patternType="none"/></fill>' .
+            '<fill><patternFill patternType="gray125"/></fill>' .
+            '<fill><patternFill patternType="solid"><fgColor rgb="FFFFFF00"/></patternFill></fill>' .
+            '<fill><patternFill patternType="solid"><fgColor rgb="FFF1F5F9"/></patternFill></fill>' .
+            '</fills>' .
+            '<borders count="2">' .
+            '<border><left/><right/><top/><bottom/><diagonal/></border>' .
+            '<border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/><diagonal/></border>' .
+            '</borders>' .
+            '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' .
+            '<cellXfs count="7">' .
+            '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' .
+            '<xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' .
+            '<xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' .
+            '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' .
+            '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>' .
+            '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>' .
+            '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>' .
+            '</cellXfs>' .
+            '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' .
+            '</styleSheet>';
+        $zip->addFromString('xl/styles.xml', $styles);
+
+        $strings = [];
+        $refCount = 0;
+        $strCell = function (string $col, int $rowNum, string $val, int $style) use (&$strings, &$refCount): string {
+            if ($val === '') {
+                return "<c r=\"{$col}{$rowNum}\" s=\"{$style}\"/>";
+            }
+            $pos = array_search($val, $strings, true);
+            if ($pos === false) {
+                $strings[] = $val;
+                $pos = count($strings) - 1;
+            }
+            $refCount++;
+
+            return "<c r=\"{$col}{$rowNum}\" t=\"s\" s=\"{$style}\"><v>{$pos}</v></c>";
+        };
+
+        $allCols = array_merge(['B'], array_values(array_map(fn ($m) => $m['col'], $meters)));
+
+        // === SHEET 1: EXACT ELECTRICITY PUBLIC AREA MATRIX ===
+        $rows1 = [];
+
+        // Row 3: B3:B5 Tanggal, C3:M3 ELECTRICITY PUBLIC AREA (#FFFF00)
+        $r3 = $strCell('B', 3, 'Tanggal', 2) . $strCell('C', 3, 'ELECTRICITY PUBLIC AREA', 1);
+        foreach (['D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M'] as $col) {
+            $r3 .= "<c r=\"{$col}3\" s=\"1\"/>";
+        }
+        $rows1[] = '<row r="3" ht="24" customHeight="1">' . $r3 . '</row>';
+
+        // Row 4: B4 empty border (part of B3:B5), C4..M4 headers
+        $r4 = '<c r="B4" s="2"/>';
+        foreach ($meters as $meta) {
+            $r4 .= $strCell($meta['col'], 4, $meta['excel_header'], 2);
+        }
+        $rows1[] = '<row r="4" ht="28" customHeight="1">' . $r4 . '</row>';
+
+        // Row 5: B5..M5 empty bordered cells for merged headers
+        $r5 = '';
+        foreach ($allCols as $col) {
+            $r5 .= "<c r=\"{$col}5\" s=\"2\"/>";
+        }
+        $rows1[] = '<row r="5" ht="22" customHeight="1">' . $r5 . '</row>';
+
+        // Rows 6+: Each calendar date from startDate to endDate
+        $cursor = $startDate->copy()->startOfDay();
+        $endDay = $endDate->copy()->startOfDay();
+        $rowNum = 6;
+        while ($cursor->lte($endDay)) {
+            $dKey = $cursor->format('Y-m-d');
+            $dayEntries = $byDateAndKey[$dKey] ?? [];
+            $cellsXml = $strCell('B', $rowNum, $fmtIndoDate($cursor), 3);
+
+            foreach ($meters as $mKey => $meta) {
+                $col = $meta['col'];
+                $styleIdx = (($meta['decimals'] ?? 1) >= 7) ? 4 : 5;
+                $rec = $dayEntries[$mKey] ?? null;
+
+                if ($rec && $rec->stand_meter !== null) {
+                    $numFormatted = \App\Models\PublicAreaMeterReading::formatActualValue((float) $rec->stand_meter, true);
+                    $cellsXml .= "<c r=\"{$col}{$rowNum}\" s=\"{$styleIdx}\"><v>{$numFormatted}</v></c>";
+                } else {
+                    $cellsXml .= "<c r=\"{$col}{$rowNum}\" s=\"{$styleIdx}\"/>";
+                }
+            }
+
+            $rows1[] = '<row r="' . $rowNum . '" ht="18" customHeight="1">' . $cellsXml . '</row>';
+            $cursor->addDay();
+            $rowNum++;
+        }
+
+        $cols1Xml = '<cols>' .
+            '<col min="1" max="1" width="3" customWidth="1"/>' .
+            '<col min="2" max="2" width="19" customWidth="1"/>' .
+            '<col min="3" max="13" width="21" customWidth="1"/>' .
+            '</cols>';
+
+        $merges1 = ['<mergeCell ref="B3:B5"/>', '<mergeCell ref="C3:M3"/>'];
+        foreach ($meters as $meta) {
+            $c = $meta['col'];
+            $merges1[] = "<mergeCell ref=\"{$c}4:{$c}5\"/>";
+        }
+
+        $sheet1Xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' .
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' .
+            $cols1Xml .
+            '<sheetData>' . implode('', $rows1) . '</sheetData>' .
+            '<mergeCells count="' . count($merges1) . '">' . implode('', $merges1) . '</mergeCells>' .
+            '</worksheet>';
+        $zip->addFromString('xl/worksheets/sheet1.xml', $sheet1Xml);
+
+        // === SHEET 2: REKAP PEMAKAIAN & STATISTIK PER PANEL ===
+        $rows2 = [];
+        $rows2[] = '<row r="1" ht="24" customHeight="1">' . $strCell('A', 1, 'REKAP PEMAKAIAN KWH METER PA (' . $fmtIndoDate($startDate) . ' s/d ' . $fmtIndoDate($endDate) . ')', 1) . '<c r="B1" s="1"/><c r="C1" s="1"/><c r="D1" s="1"/><c r="E1" s="1"/><c r="F1" s="1"/><c r="G1" s="1"/></row>';
+        $hdr2 = [
+            'A' => 'No',
+            'B' => 'Nama Panel / Meter',
+            'C' => 'Lokasi',
+            'D' => 'Satuan',
+            'E' => 'Stand Awal',
+            'F' => 'Stand Akhir',
+            'G' => 'Total Pemakaian',
+        ];
+        $hdr2Xml = '';
+        foreach ($hdr2 as $col => $lbl) {
+            $hdr2Xml .= $strCell($col, 2, $lbl, 2);
+        }
+        $rows2[] = '<row r="2" ht="24" customHeight="1">' . $hdr2Xml . '</row>';
+
+        $rIdx = 3;
+        $no = 1;
+        foreach ($meters as $mKey => $meta) {
+            $sum = $usageSummary[$mKey] ?? [];
+            $styleIdx = 4;
+            $firstVal = ($sum['first'] ?? null)?->stand_meter;
+            $lastVal = ($sum['last'] ?? null)?->stand_meter;
+            $totUsage = $sum['totalUsage'] ?? null;
+            $fmtActual = fn ($v) => \App\Models\PublicAreaMeterReading::formatActualValue((float) $v, true);
+
+            $cXml = "<c r=\"A{$rIdx}\" s=\"3\"><v>{$no}</v></c>" .
+                $strCell('B', $rIdx, $meta['name'], 6) .
+                $strCell('C', $rIdx, $meta['location'], 3) .
+                $strCell('D', $rIdx, $meta['unit'], 3) .
+                ($firstVal !== null ? "<c r=\"E{$rIdx}\" s=\"{$styleIdx}\"><v>" . $fmtActual($firstVal) . '</v></c>' : "<c r=\"E{$rIdx}\" s=\"{$styleIdx}\"/>") .
+                ($lastVal !== null ? "<c r=\"F{$rIdx}\" s=\"{$styleIdx}\"><v>" . $fmtActual($lastVal) . '</v></c>' : "<c r=\"F{$rIdx}\" s=\"{$styleIdx}\"/>") .
+                ($totUsage !== null ? "<c r=\"G{$rIdx}\" s=\"{$styleIdx}\"><v>" . $fmtActual($totUsage) . '</v></c>' : "<c r=\"G{$rIdx}\" s=\"{$styleIdx}\"/>");
+
+            $rows2[] = "<row r=\"{$rIdx}\" ht=\"18\" customHeight=\"1\">{$cXml}</row>";
+            $rIdx++;
+            $no++;
+        }
+
+        $cols2Xml = '<cols>' .
+            '<col min="1" max="1" width="6" customWidth="1"/>' .
+            '<col min="2" max="2" width="34" customWidth="1"/>' .
+            '<col min="3" max="3" width="20" customWidth="1"/>' .
+            '<col min="4" max="4" width="11" customWidth="1"/>' .
+            '<col min="5" max="7" width="18" customWidth="1"/>' .
+            '</cols>';
+        $sheet2Xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' .
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' .
+            $cols2Xml .
+            '<sheetData>' . implode('', $rows2) . '</sheetData>' .
+            '<mergeCells count="1"><mergeCell ref="A1:G1"/></mergeCells>' .
+            '</worksheet>';
+        $zip->addFromString('xl/worksheets/sheet2.xml', $sheet2Xml);
+
+        $sstXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' .
+            '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="' . $refCount . '" uniqueCount="' . count($strings) . '">';
+        foreach ($strings as $str) {
+            $sstXml .= '<si><t xml:space="preserve">' . htmlspecialchars($str, ENT_XML1 | ENT_QUOTES, 'UTF-8') . '</t></si>';
+        }
+        $sstXml .= '</sst>';
+        $zip->addFromString('xl/sharedStrings.xml', $sstXml);
+
+        $zip->close();
+        $content = file_get_contents($tempFile);
+        @unlink($tempFile);
+
+        return $content;
+    }
 }

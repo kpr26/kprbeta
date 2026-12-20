@@ -75,6 +75,233 @@ class PublicAreaMeterReading extends Model
     }
 
     /**
+     * Definisi Daftar KWh Meter PA (11 Panel Listrik Public Area sesuai template ELECTRICITY PUBLIC AREA)
+     */
+    public static function kwhPaMeters(): array
+    {
+        return [
+            'db_lift_service_brs_60' => [
+                'key'          => 'db_lift_service_brs_60',
+                'col'          => 'C',
+                'name'         => 'DB. Lift Service/BRS Lt 60',
+                'excel_header' => "DB. Lift Service/BRS \nLt 60 (GWh)",
+                'label'        => 'DB. Lift Service/BRS Lt 60',
+                'location'     => 'Lantai 60',
+                'floor_group'  => 'Lt. 60',
+                'unit'         => 'GWh',
+                'decimals'     => 7,
+                'num_format'   => '0.0000000',
+                'color'        => '#ef4444',
+                'badge'        => 'GWh · Lt. 60',
+                'desc'         => 'Panel Lift Service / BRS Lantai 60 (satuan GWh)',
+            ],
+            'db_lift_private_brp_60' => [
+                'key'          => 'db_lift_private_brp_60',
+                'col'          => 'D',
+                'name'         => 'DB. Lift Private BRP Lt 60',
+                'excel_header' => "DB. Lift Private BRP\nLt 60 (GWh) ",
+                'label'        => 'DB. Lift Private BRP Lt 60',
+                'location'     => 'Lantai 60',
+                'floor_group'  => 'Lt. 60',
+                'unit'         => 'GWh',
+                'decimals'     => 7,
+                'num_format'   => '0.0000000',
+                'color'        => '#f97316',
+                'badge'        => 'GWh · Lt. 60',
+                'desc'         => 'Panel Lift Private BRP Lantai 60 (satuan GWh)',
+            ],
+            'db_lp_roof_60' => [
+                'key'          => 'db_lp_roof_60',
+                'col'          => 'E',
+                'name'         => 'DB LP ROOF Lt 60',
+                'excel_header' => 'DB LP ROOF Lt 60 (kWh)',
+                'label'        => 'DB LP ROOF Lt 60',
+                'location'     => 'Lantai 60 (Roof)',
+                'floor_group'  => 'Lt. 60',
+                'unit'         => 'kWh',
+                'decimals'     => 7,
+                'num_format'   => '0.0000000',
+                'color'        => '#eab308',
+                'badge'        => 'kWh · Lt. 60',
+                'desc'         => 'Panel DB LP Roof Lantai 60 (satuan kWh)',
+            ],
+            'db_vac_roof_60' => [
+                'key'          => 'db_vac_roof_60',
+                'col'          => 'F',
+                'name'         => 'DB VAC ROOF Lt 60',
+                'excel_header' => 'DB VAC ROOF Lt 60 (kWh)',
+                'label'        => 'DB VAC ROOF Lt 60',
+                'location'     => 'Lantai 60 (Roof)',
+                'floor_group'  => 'Lt. 60',
+                'unit'         => 'kWh',
+                'decimals'     => 1,
+                'num_format'   => '0.0',
+                'color'        => '#f59e0b',
+                'badge'        => 'kWh · Lt. 60',
+                'desc'         => 'Panel DB VAC Roof Lantai 60 (satuan kWh)',
+            ],
+            'db_lift_hyundai_12' => [
+                'key'          => 'db_lift_hyundai_12',
+                'col'          => 'G',
+                'name'         => 'DB Lift Hyundai Lt 12',
+                'excel_header' => "DB Lift Hyundai \nLt 12 (MWh)",
+                'label'        => 'DB Lift Hyundai Lt 12',
+                'location'     => 'Lantai 12',
+                'floor_group'  => 'Lt. 12',
+                'unit'         => 'MWh',
+                'decimals'     => 7,
+                'num_format'   => '0.0000000',
+                'color'        => '#10b981',
+                'badge'        => 'MWh · Lt. 12',
+                'desc'         => 'Panel DB Lift Hyundai Lantai 12 (satuan MWh)',
+            ],
+            'db_lampu_penerangan_12' => [
+                'key'          => 'db_lampu_penerangan_12',
+                'col'          => 'H',
+                'name'         => 'DB Lampu Penerangan Lt 12',
+                'excel_header' => 'DB Lampu Penerangan Lt 12 (kWh)',
+                'label'        => 'DB Lampu Penerangan Lt 12',
+                'location'     => 'Lantai 12',
+                'floor_group'  => 'Lt. 12',
+                'unit'         => 'kWh',
+                'decimals'     => 1,
+                'num_format'   => '0.0',
+                'color'        => '#06b6d4',
+                'badge'        => 'kWh · Lt. 12',
+                'desc'         => 'Panel DB Lampu Penerangan Lantai 12 (satuan kWh)',
+            ],
+            'panel_lampu_facade_12' => [
+                'key'          => 'panel_lampu_facade_12',
+                'col'          => 'I',
+                'name'         => 'Panel Lampu FACADE (Lantai 12)',
+                'excel_header' => "Panel Lampu \nFACADE (Lantai 12)",
+                'label'        => 'Panel Lampu FACADE (Lantai 12)',
+                'location'     => 'Lantai 12',
+                'floor_group'  => 'Lt. 12',
+                'unit'         => 'kWh',
+                'decimals'     => 1,
+                'num_format'   => '0.0',
+                'color'        => '#3b82f6',
+                'badge'        => 'kWh · Lt. 12',
+                'desc'         => 'Panel Lampu FACADE Lantai 12 (satuan kWh)',
+            ],
+            'mp_power_socket_11' => [
+                'key'          => 'mp_power_socket_11',
+                'col'          => 'J',
+                'name'         => 'MP Power Socket lt 11',
+                'excel_header' => 'MP Power Socket lt 11 (kWh)',
+                'label'        => 'MP Power Socket lt 11',
+                'location'     => 'Lantai 11',
+                'floor_group'  => 'Lt. 11',
+                'unit'         => 'kWh',
+                'decimals'     => 1,
+                'num_format'   => '0.0',
+                'color'        => '#6366f1',
+                'badge'        => 'kWh · Lt. 11',
+                'desc'         => 'Panel MP Power Socket Lantai 11 (satuan kWh)',
+            ],
+            'main_panel_11' => [
+                'key'          => 'main_panel_11',
+                'col'          => 'K',
+                'name'         => 'Main Panel (MP) Lantai 11',
+                'excel_header' => 'Main Panel (MP) Lantai 11 (MWh)',
+                'label'        => 'Main Panel (MP) Lantai 11',
+                'location'     => 'Lantai 11',
+                'floor_group'  => 'Lt. 11',
+                'unit'         => 'MWh',
+                'decimals'     => 7,
+                'num_format'   => '0.0000000',
+                'color'        => '#8b5cf6',
+                'badge'        => 'MWh · Lt. 11',
+                'desc'         => 'Main Panel (MP) Lantai 11 (satuan MWh)',
+            ],
+            'db_outdoor_ac_sky_9' => [
+                'key'          => 'db_outdoor_ac_sky_9',
+                'col'          => 'L',
+                'name'         => 'DB Outdoor AC Sky Lobby lt 9',
+                'excel_header' => 'DB Outdoor AC Sky Lobby lt 9 (kWh)',
+                'label'        => 'DB Outdoor AC Sky Lobby lt 9',
+                'location'     => 'Lantai 9 (Sky Lobby)',
+                'floor_group'  => 'Lt. 9 & B1-10',
+                'unit'         => 'kWh',
+                'decimals'     => 1,
+                'num_format'   => '0.0',
+                'color'        => '#ec4899',
+                'badge'        => 'kWh · Lt. 9',
+                'desc'         => 'Panel DB Outdoor AC Sky Lobby Lantai 9 (satuan kWh)',
+            ],
+            'db_landing_hyundai_b1_10' => [
+                'key'          => 'db_landing_hyundai_b1_10',
+                'col'          => 'M',
+                'name'         => 'DB Landing Hyundai Lt B1- 10',
+                'excel_header' => "DB Landing Hyundai\n Lt B1- 10 (kWh)",
+                'label'        => 'DB Landing Hyundai Lt B1- 10',
+                'location'     => 'Lantai B1 - 10',
+                'floor_group'  => 'Lt. 9 & B1-10',
+                'unit'         => 'kWh',
+                'decimals'     => 1,
+                'num_format'   => '0.0',
+                'color'        => '#14b8a6',
+                'badge'        => 'kWh · B1-10',
+                'desc'         => 'Panel DB Landing Hyundai Lantai B1 - 10 (satuan kWh)',
+            ],
+        ];
+    }
+
+    /**
+     * Ambil definisi daftar meter berdasarkan kategori.
+     */
+    public static function metersForCategory(string $category): array
+    {
+        return match ($category) {
+            'water'  => static::waterMeters(),
+            'kwh_pa' => static::kwhPaMeters(),
+            default  => static::electricityMeters(),
+        };
+    }
+
+    /**
+     * Format angka stand / pemakaian aktual tanpa membatasi jumlah angka di belakang koma.
+     */
+    public static function formatActualValue(?float $value, bool $forInput = false): string
+    {
+        if ($value === null) {
+            return $forInput ? '' : '—';
+        }
+
+        $fixed = number_format($value, 12, '.', '');
+        $trimmed = rtrim(rtrim($fixed, '0'), '.');
+        if ($trimmed === '' || $trimmed === '-0') {
+            $trimmed = '0';
+        }
+
+        if ($forInput) {
+            return $trimmed;
+        }
+
+        $parts = explode('.', $trimmed, 2);
+        $intFmt = number_format((float) $parts[0], 0, ',', '.');
+
+        return isset($parts[1]) ? ($intFmt . ',' . $parts[1]) : $intFmt;
+    }
+
+    /**
+     * Format angka stand / pemakaian sesuai jumlah desimal tiap meter.
+     */
+    public static function formatValueByPrecision(?float $value, int $decimals = 2, bool $forInput = false): string
+    {
+        if ($value === null) {
+            return $forInput ? '' : '—';
+        }
+
+        if ($forInput) {
+            return number_format($value, $decimals, '.', '');
+        }
+
+        return number_format($value, $decimals, ',', '.');
+    }
+
+    /**
      * Definisi Daftar KWh Meter Listrik Public Area
      */
     public static function electricityMeters(): array
@@ -158,27 +385,28 @@ class PublicAreaMeterReading extends Model
             ->get();
 
         // Kelompokkan per meter_key untuk menghitung selisih stand dan akumulatif
-        $meters = $category === 'water' ? static::waterMeters() : static::electricityMeters();
+        $meters = static::metersForCategory($category);
         $prevReadings = [];
         $cumSums = [];
 
         foreach ($meters as $key => $meta) {
             $prevReadings[$key] = static::previousOf($startDate, $category, $key);
-            $cumSums[$key] = 0;
+            $cumSums[$key] = 0.0;
         }
 
         foreach ($rows as $row) {
             $key = $row->meter_key;
+            $precision = $category === 'kwh_pa' ? 12 : (int) ($meters[$key]['decimals'] ?? 2);
             $prev = $prevReadings[$key] ?? null;
 
             if ($row->stand_meter !== null && $prev && $prev->stand_meter !== null) {
-                $row->pemakaian = round($row->stand_meter - $prev->stand_meter, 2);
+                $row->pemakaian = round($row->stand_meter - $prev->stand_meter, $precision);
             } else {
                 $row->pemakaian = null;
             }
 
             if ($row->pemakaian !== null) {
-                $cumSums[$key] = round(($cumSums[$key] ?? 0) + $row->pemakaian, 2);
+                $cumSums[$key] = round(($cumSums[$key] ?? 0) + $row->pemakaian, $precision);
                 $row->cum_usage = $cumSums[$key];
             } else {
                 $row->cum_usage = ($cumSums[$key] ?? 0) > 0 ? $cumSums[$key] : null;

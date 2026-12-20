@@ -143,6 +143,7 @@
         else if (type === 'public_area_lvsb') typeLabel = 'Logsheet LVSB (Low Voltage Switchboard)';
         else if (type === 'public_area_mvsb') typeLabel = 'Logsheet MVSB Incoming From PLN';
         else if (type === 'public_area_trafo') typeLabel = 'Logsheet Trafo & Ruang Pendingin';
+        else if (type === 'public_area_kwh_pa') typeLabel = customTitle || 'Logsheet kWh Meter PA';
 
         const defaultBack = type.startsWith('public_area') ? '/logsheet-public-area' : '/logsheet/hub';
         const backUrl = targetUrl || defaultBack;
@@ -261,7 +262,7 @@
                     const resJson = await response.json();
                     await deletePendingLogsheet(item.id);
                     successCount++;
-                    const typeName = item.meterName || (item.type === 'listrik' ? 'AMR PLN T33N' : (item.type === 'air' ? 'Air Gedung' : (item.type === 'public_area_water' ? 'Water Meter Public Area' : (item.type === 'public_area_lvsb' ? 'LVSB Public Area' : (item.type === 'public_area_mvsb' ? 'MVSB Incoming From PLN' : (item.type === 'public_area_trafo' ? 'Trafo & Pendingin' : 'KWh Meter Public Area'))))));
+                    const typeName = item.meterName || (item.type === 'listrik' ? 'AMR PLN T33N' : (item.type === 'air' ? 'Air Gedung' : (item.type === 'public_area_water' ? 'Water Meter Public Area' : (item.type === 'public_area_kwh_pa' ? 'kWh Meter PA' : (item.type === 'public_area_lvsb' ? 'LVSB Public Area' : (item.type === 'public_area_mvsb' ? 'MVSB Incoming From PLN' : (item.type === 'public_area_trafo' ? 'Trafo & Pendingin' : 'KWh Meter Public Area')))))));
                     showToast(`✓ Logsheet ${typeName} tanggal ${item.tanggal} berhasil disinkronkan ke server!`, 'success');
                 } else if (response.status === 403 || response.status === 422) {
                     // Cek pesan error dari server
@@ -431,10 +432,39 @@
         document.querySelectorAll('.form-offline-pa-trafo, [data-offline-type="public_area_trafo"]').forEach(form => {
             handleFormSubmit(form, 'public_area_trafo');
         });
+
+        // Public Area kWh Meter PA Forms (11 Panel Listrik)
+        document.querySelectorAll('.form-offline-pa-kwhpa, [data-offline-type="public_area_kwh_pa"]').forEach(form => {
+            handleFormSubmit(form, 'public_area_kwh_pa');
+        });
     }
 
     function handleFormSubmit(form, type) {
         form.addEventListener('submit', async function (e) {
+            if (type === 'public_area_kwh_pa') {
+                const stand = form.querySelector('[name="stand_meter"]');
+                const meterLabel = form.dataset.meterLabel || 'kWh Meter PA';
+                const requiresPhoto = form.dataset.photoRequired === '1';
+                const fotoInput = form.querySelector('[name="foto"]');
+
+                if (!stand || !stand.value.trim()) {
+                    e.preventDefault();
+                    alert(`Stand ${meterLabel} wajib diisi.`);
+                    return;
+                }
+                if (requiresPhoto && (!fotoInput || !fotoInput.files || !fotoInput.files[0])) {
+                    e.preventDefault();
+                    const group = form.querySelector('.photo-upload-group');
+                    if (group) {
+                        group.style.outline = '2px solid #ef4444';
+                        group.style.borderRadius = '8px';
+                        group.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                    alert(`Foto fisik panel ${meterLabel} wajib dilampirkan! Ambil foto dengan Kamera atau pilih dari Galeri/File.`);
+                    return;
+                }
+            }
+
             // Jika perangkat offline, kita WAJIB simpan ke IndexedDB
             const isOffline = !navigator.onLine;
 
@@ -559,16 +589,19 @@
                 alert('Foto water meter wajib dilampirkan.');
                 return;
             }
-        } else if (type === 'public_area_water') {
+        } else if (type === 'public_area_water' || type === 'public_area_kwh_pa') {
             const stand = form.querySelector('[name="stand_meter"]');
             const file = form.querySelector('[name="foto"]');
-            const meterLabel = form.dataset.meterLabel || 'Water Meter';
+            const meterLabel = form.dataset.meterLabel || (type === 'public_area_kwh_pa' ? 'kWh Meter PA' : 'Water Meter');
+            const photoRequired = type === 'public_area_kwh_pa'
+                ? form.dataset.photoRequired === '1'
+                : Boolean(file && file.hasAttribute('required'));
 
             if (!stand || !stand.value) {
                 alert(`Stand ${meterLabel} wajib diisi.`);
                 return;
             }
-            if (file && file.hasAttribute('required') && (!file.files || !file.files[0])) {
+            if (photoRequired && (!file || !file.files || !file.files[0])) {
                 alert(`Foto fisik meteran ${meterLabel} wajib dilampirkan.`);
                 return;
             }

@@ -195,6 +195,40 @@ class User extends Authenticatable
     }
 
     /**
+     * Semua role terautentikasi dapat membuka & melihat menu kWh Meter PA.
+     */
+    public function canViewKwhPa(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Role yang boleh menginput data baru kWh Meter PA hari ini: Teknisi, SPV, dan Super Admin.
+     * Role GM dan role non-operasional lainnya hanya melihat (view-only).
+     */
+    public function canInputKwhPa(): bool
+    {
+        return $this->role === 'teknisi' || $this->isSuperAdmin() || $this->isSupervisor();
+    }
+
+    /**
+     * Role yang boleh mengedit & melakukan input tanggal terlewat (backdate) kWh Meter PA:
+     * SPV dan Super Admin.
+     */
+    public function canManageKwhPa(): bool
+    {
+        return $this->isSuperAdmin() || $this->isSupervisor();
+    }
+
+    /**
+     * Role yang boleh mengekspor laporan Excel kWh Meter PA (selain teknisi, karena teknisi hanya input).
+     */
+    public function canExportKwhPa(): bool
+    {
+        return $this->isSuperAdmin() || $this->isSupervisor() || $this->isAdmin() || $this->isGm();
+    }
+
+    /**
      * The attributes that should be hidden for serialization.
      *
      * @var list<string>

@@ -7,6 +7,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DailyLogBookController;
 use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\LogsheetController;
+use App\Http\Controllers\PublicAreaKwhPaController;
 use App\Http\Controllers\PublicAreaLogsheetController;
 use App\Http\Controllers\PublicAreaLvsbController;
 use App\Http\Controllers\PublicAreaMvsbController;
@@ -224,6 +225,20 @@ Route::middleware('auth')->group(function () {
         Route::get('/trafo/export/excel', [PublicAreaTrafoController::class, 'exportExcel'])->name('trafo.excel');
         Route::get('/trafo/export/pdf', [PublicAreaTrafoController::class, 'exportPdf'])->name('trafo.pdf');
 
+        // Sub Menu 5: kWh Meter PA (11 Panel Listrik Public Area: GWh / MWh / kWh)
+        Route::get('/kwh-pa', [PublicAreaKwhPaController::class, 'index'])->name('kwh-pa.index');
+        Route::get('/kwh-pa/input/{meterKey}', [PublicAreaKwhPaController::class, 'create'])->name('kwh-pa.create');
+        Route::post('/kwh-pa/store', [PublicAreaKwhPaController::class, 'store'])->name('kwh-pa.store');
+        Route::get('/kwh-pa/detail/{reading}', [PublicAreaKwhPaController::class, 'show'])->name('kwh-pa.show')->whereNumber('reading');
+        Route::get('/kwh-pa/edit/{reading}', [PublicAreaKwhPaController::class, 'edit'])->name('kwh-pa.edit')->whereNumber('reading');
+        Route::match(['put', 'patch', 'post'], '/kwh-pa/update/{reading}', [PublicAreaKwhPaController::class, 'update'])->name('kwh-pa.update')->whereNumber('reading');
+        Route::post('/kwh-pa/verify/{reading}', [PublicAreaKwhPaController::class, 'verify'])->name('kwh-pa.verify')->whereNumber('reading');
+        Route::delete('/kwh-pa/destroy/{reading}', [PublicAreaKwhPaController::class, 'destroy'])->name('kwh-pa.destroy')->whereNumber('reading');
+        Route::get('/kwh-pa/manual', [PublicAreaKwhPaController::class, 'createManual'])->name('kwh-pa.manual');
+        Route::post('/kwh-pa/manual', [PublicAreaKwhPaController::class, 'storeManual'])->name('kwh-pa.manual.store');
+        Route::get('/kwh-pa/manual/reference', [PublicAreaKwhPaController::class, 'referenceManual'])->name('kwh-pa.manual.reference');
+        Route::get('/kwh-pa/export/excel', [PublicAreaKwhPaController::class, 'exportExcel'])->name('kwh-pa.excel');
+
         // Alias URL electricity lama dialihkan langsung ke LVSB
         Route::redirect('/electricity', '/logsheet-public-area/lvsb')->name('electricity.index');
         Route::redirect('/electricity/input', '/logsheet-public-area/lvsb/input')->name('electricity.create');
@@ -300,6 +315,7 @@ Route::middleware('auth')->group(function () {
     Route::redirect('/public-area/lvsb', '/logsheet-public-area/lvsb');
     Route::redirect('/public-area/mvsb', '/logsheet-public-area/mvsb');
     Route::redirect('/public-area/trafo', '/logsheet-public-area/trafo');
+    Route::redirect('/public-area/kwh-pa', '/logsheet-public-area/kwh-pa');
     Route::redirect('/public-area/manual/water', '/logsheet-public-area/manual/water');
     Route::redirect('/public-area/manual/lvsb', '/logsheet-public-area/manual/lvsb');
     Route::redirect('/public-area/manual/mvsb', '/logsheet-public-area/manual/mvsb');

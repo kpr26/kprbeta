@@ -48,6 +48,12 @@ class PublicAreaLogsheetController extends Controller
         $waterCountDone = $todayWater->count();
         $waterTotalCount = count($waterMeters);
 
+        $kwhPaMeters = PublicAreaMeterReading::kwhPaMeters();
+        $kwhPaCountDone = PublicAreaMeterReading::where('category', 'kwh_pa')
+            ->whereDate('tanggal', $today)
+            ->count();
+        $kwhPaTotalCount = count($kwhPaMeters);
+
         return view('public-area.hub', compact(
             'waterMeters',
             'elecMeters',
@@ -57,7 +63,9 @@ class PublicAreaLogsheetController extends Controller
             'todayTrafo',
             'prevWater',
             'waterCountDone',
-            'waterTotalCount'
+            'waterTotalCount',
+            'kwhPaCountDone',
+            'kwhPaTotalCount'
         ));
     }
 
