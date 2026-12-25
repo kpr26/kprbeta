@@ -13,6 +13,9 @@ class TenantMeterPdfService
 {
     protected string $fontPath;
 
+    /** @var array<int, string> File sementara di sys temp yang langsung dihapus setelah PDF selesai */
+    protected array $ephemeralTempFiles = [];
+
     public function __construct()
     {
         $this->fontPath = app_path('Services/Pdf/font/');
@@ -234,7 +237,11 @@ class TenantMeterPdfService
         $signX += $signColW;
         $this->renderSignBox($pdf, $signX, $signY, $signColW, 'Mengetahui,', 'Chief Engineering', 'Building Management');
 
-        return $pdf->Output('S');
+        try {
+            return $pdf->Output('S');
+        } finally {
+            $this->cleanupEphemeralFiles();
+        }
     }
 
     /**
@@ -428,23 +435,22 @@ class TenantMeterPdfService
             $type = $imgInfo[2];
             $renderPath = $path;
 
-            // Jika format WebP, konversi ke file PNG temporary agar didukung FPDF
+            // Jika format WebP, konversi ke file PNG temporary di sys temp (langsung dihapus usai render)
             if ($type === IMAGETYPE_WEBP && function_exists('imagecreatefromwebp')) {
-                $tempDir = storage_path('app/temp/signatures');
-                if (!is_dir($tempDir)) {
-                    @mkdir($tempDir, 0755, true);
-                }
-                $tempPng = $tempDir . '/sig_' . md5($path . filemtime($path)) . '.png';
-                if (!file_exists($tempPng)) {
+                $tempPng = @tempnam(sys_get_temp_dir(), 'kpr_sig_');
+                if ($tempPng) {
+                    $tempPngFile = $tempPng . '.png';
+                    @unlink($tempPng);
                     $im = @imagecreatefromwebp($path);
                     if ($im) {
-                        imagepng($im, $tempPng);
+                        imagepng($im, $tempPngFile);
                         imagedestroy($im);
                     }
-                }
-                if (file_exists($tempPng)) {
-                    $renderPath = $tempPng;
-                    $imgInfo = @getimagesize($renderPath);
+                    if (file_exists($tempPngFile)) {
+                        $this->ephemeralTempFiles[] = $tempPngFile;
+                        $renderPath = $tempPngFile;
+                        $imgInfo = @getimagesize($renderPath);
+                    }
                 }
             }
 
@@ -544,17 +550,12 @@ class TenantMeterPdfService
             return $originalPath;
         }
 
-        $thumbDir = storage_path('app/temp/pdf_thumbs');
-        if (!is_dir($thumbDir)) {
-            @mkdir($thumbDir, 0755, true);
+        $tmpBase = @tempnam(sys_get_temp_dir(), 'kpr_pdf_');
+        if (! $tmpBase) {
+            return $originalPath;
         }
-
-        $hash = md5($originalPath . filemtime($originalPath));
-        $thumbPath = $thumbDir . '/' . $hash . '.jpg';
-
-        if (file_exists($thumbPath) && filesize($thumbPath) > 0) {
-            return $thumbPath;
-        }
+        $thumbPath = $tmpBase . '.jpg';
+        @unlink($tmpBase);
 
         $maxDim = 800;
         $scale = min($maxDim / $origW, $maxDim / $origH, 1.0);
@@ -615,7 +616,25 @@ class TenantMeterPdfService
         imagedestroy($src);
         imagedestroy($dst);
 
-        return $thumbPath;
+        if (file_exists($thumbPath)) {
+            $this->ephemeralTempFiles[] = $thumbPath;
+            return $thumbPath;
+        }
+
+        return $originalPath;
+    }
+
+    /**
+     * Hapus semua file sementara yang dibuat selama merender PDF agar storage server tetap 0 byte sisa.
+     */
+    protected function cleanupEphemeralFiles(): void
+    {
+        foreach ($this->ephemeralTempFiles as $file) {
+            if (is_file($file)) {
+                @unlink($file);
+            }
+        }
+        $this->ephemeralTempFiles = [];
     }
 
     /**

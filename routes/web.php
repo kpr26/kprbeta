@@ -377,24 +377,12 @@ Route::middleware('auth')->group(function () {
         Route::post('/quick-input', [BillingHubController::class, 'storeQuickInput'])->name('quick-input.store');
         Route::get('/api/tenant-stand', [BillingHubController::class, 'getTenantStand'])->name('api.tenant-stand');
 
-        // Sub Menu 2c: Bukti Foto Meteran (Galeri & Export Backup ZIP / PDF / Google Drive)
+        // Sub Menu 2c: Bukti Foto Meteran (Galeri & Unduh Paket ZIP untuk Upload Manual Google Drive)
         Route::get('/photos', [BillingHubController::class, 'photoGallery'])->name('photos');
         Route::get('/photos/zip', [BillingHubController::class, 'downloadPhotosZip'])->name('photos.zip');
         Route::get('/photos/print', [BillingHubController::class, 'printPhotoReport'])->name('photos.print');
         Route::get('/photos/unit-pdf/{tenant}', [BillingHubController::class, 'downloadUnitPdf'])->name('photos.unit-pdf');
         Route::get('/photos/gdrive-zip', [BillingHubController::class, 'downloadGoogleDriveZip'])->name('photos.gdrive-zip');
-        Route::post('/photos/gdrive-sync', [BillingHubController::class, 'syncGoogleDrive'])->name('photos.gdrive-sync');
-        Route::get('/photos/gdrive-status', [BillingHubController::class, 'getGoogleDriveStatus'])->name('photos.gdrive-status');
-        Route::get('/photos/gdrive-check-folder', [BillingHubController::class, 'checkGoogleDriveFolder'])->name('photos.gdrive-check-folder');
-        Route::post('/photos/gdrive-credentials', [BillingHubController::class, 'saveGoogleDriveCredentials'])->name('photos.gdrive-credentials');
-        Route::post('/photos/gdrive-credentials/delete', [BillingHubController::class, 'deleteGoogleDriveCredentials'])->name('photos.gdrive-credentials.delete');
-        Route::post('/photos/gdrive-oauth-client', [BillingHubController::class, 'saveGoogleOAuthClient'])->name('photos.gdrive-oauth-client');
-        Route::get('/photos/gdrive-oauth-redirect', [BillingHubController::class, 'redirectToGoogleOAuth'])->name('photos.gdrive-oauth-redirect');
-        Route::get('/photos/gdrive-oauth-callback', [BillingHubController::class, 'handleGoogleOAuthCallback'])->name('photos.gdrive-oauth-callback');
-        Route::post('/photos/gdrive-oauth-disconnect', [BillingHubController::class, 'disconnectGoogleOAuth'])->name('photos.gdrive-oauth-disconnect');
-        Route::post('/photos/gdrive-init', [BillingHubController::class, 'initGoogleDriveSync'])->name('photos.gdrive-init');
-        Route::post('/photos/gdrive-batch', [BillingHubController::class, 'processGoogleDriveBatch'])->name('photos.gdrive-batch');
-        Route::post('/photos/gdrive-finish', [BillingHubController::class, 'finishGoogleDriveSync'])->name('photos.gdrive-finish');
 
         // Sub Menu 2a: Tenant Energy Usage (Penggunaan Listrik Bulanan)
         Route::prefix('energy')->name('energy.')->group(function () {

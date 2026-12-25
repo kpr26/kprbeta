@@ -1529,4 +1529,139 @@ class BillingSystemTest extends TestCase
             'meter_type'    => 'ev',
         ]);
     }
+
+    public function test_streaming_zip_backup_leaves_zero_storage_residue_and_extracts_cleanly(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $tenant = Tenant::create([
+            'nama_tenant'         => 'Unit 17 DE',
+            'kode_tenant'         => 'TNT-17-DE',
+            'lantai'              => '17',
+            'nomor_unit'          => 'DE',
+            'daya_listrik'        => 33.00,
+            'has_ev_charger'      => true,
+            'daya_ev'             => 33.00,
+            'nomor_meter_listrik' => 'KWH-17-DE',
+            'nomor_meter_air'     => 'PAM-17-DE',
+            'is_active'           => true,
+        ]);
+
+        $photoReg = $this->createFakePng('reg.png')->store('billing/energy', 'public');
+        $photoEv  = $this->createFakePng('ev.png')->store('billing/energy', 'public');
+        $photoAir = $this->createFakePng('air.png')->store('billing/water', 'public');
+
+        // Jika ekstensi GD aktif, tambahkan juga uji downsampling foto beresolusi besar di memori (>1600px & >450KB)
+        if (function_exists('imagecreatetruecolor')) {
+            $bigImg = imagecreatetruecolor(1800, 1800);
+            for ($y = 0; $y < 1800; $y += 12) {
+                $col = imagecolorallocate($bigImg, ($y * 7) % 255, ($y * 13) % 255, ($y * 19) % 255);
+                imagefilledrectangle($bigImg, 0, $y, 1799, min(1799, $y + 11), $col);
+            }
+            $tmpBig = tempnam(sys_get_temp_dir(), 'kpr_big_');
+            $bigPath = $tmpBig . '.jpg';
+            @unlink($tmpBig);
+            imagejpeg($bigImg, $bigPath, 100);
+            imagedestroy($bigImg);
+            if (filesize($bigPath) > 0) {
+                \Illuminate\Support\Facades\Storage::disk('public')->put('billing/energy/big_reg.jpg', file_get_contents($bigPath));
+                $photoReg = 'billing/energy/big_reg.jpg';
+            }
+            @unlink($bigPath);
+        }
+
+        TenantEnergyReading::create([
+            'tenant_id'     => $tenant->id,
+            'meter_type'    => 'regular',
+            'periode_tahun' => 2026,
+            'periode_bulan' => 12,
+            'tanggal_catat' => '2026-12-25',
+            'daya'          => 33.00,
+            'stand_awal'    => 1000,
+            'stand_akhir'   => 1250,
+            'pemakaian'     => 250,
+            'foto_meter'    => $photoReg,
+        ]);
+
+        TenantEnergyReading::create([
+            'tenant_id'     => $tenant->id,
+            'meter_type'    => 'ev',
+            'periode_tahun' => 2026,
+            'periode_bulan' => 12,
+            'tanggal_catat' => '2026-12-25',
+            'daya'          => 33.00,
+            'stand_awal'    => 500,
+            'stand_akhir'   => 550,
+            'pemakaian'     => 50,
+            'foto_meter'    => $photoEv,
+        ]);
+
+        TenantWaterReading::create([
+            'tenant_id'     => $tenant->id,
+            'periode_tahun' => 2026,
+            'periode_bulan' => 12,
+            'tanggal_catat' => '2026-12-25',
+            'stand_awal'    => 10,
+            'stand_akhir'   => 18.5,
+            'pemakaian'     => 8.5,
+            'foto_meter'    => $photoAir,
+        ]);
+
+        // Simulasikan sisa file backup GDrive lama di storage/app/temp sebelum download / migrasi
+        $tempDir = storage_path('app/temp');
+        if (! is_dir($tempDir)) {
+            @mkdir($tempDir, 0755, true);
+        }
+        $staleZip = $tempDir . '/gdrive_kpr_backup_stale_test.zip';
+        file_put_contents($staleZip, 'stale-zip-content');
+        @mkdir($tempDir . '/pdf_thumbs', 0755, true);
+        file_put_contents($tempDir . '/pdf_thumbs/stale_thumb.jpg', 'stale-thumb');
+
+        // Unduh melalui endpoint backup ZIP (streamed langsung tanpa menulis file ZIP ke storage server)
+        $resZip = $this->actingAs($admin)->get(route('billing.photos.zip', ['year' => 2026, 'month' => 12]));
+        $resZip->assertOk();
+        $this->assertEquals('application/zip', $resZip->headers->get('content-type'));
+
+        $binaryZip = $resZip->streamedContent();
+        $this->assertStringStartsWith("PK\x03\x04", $binaryZip);
+
+        // Pastikan storage/app/temp bersih 0 file setelah unduhan selesai (tidak ada file ZIP/thumb tersisa!)
+        $this->assertFileDoesNotExist($staleZip);
+        $remainingTempFiles = is_dir($tempDir) ? \Illuminate\Support\Facades\File::allFiles($tempDir) : [];
+        $this->assertCount(0, $remainingTempFiles, 'Tidak boleh ada file backup/thumbnail tersisa di storage/app/temp.');
+
+        // Verifikasi isi ZIP valid dapat dibuka oleh ZipArchive (Windows/Google Drive compatible)
+        $verifyZipPath = tempnam(sys_get_temp_dir(), 'kpr_verify_');
+        file_put_contents($verifyZipPath, $binaryZip);
+
+        $za = new \ZipArchive();
+        $opened = $za->open($verifyZipPath);
+        $this->assertTrue($opened === true, 'Arsip ZIP hasil streaming harus dapat dibuka dengan valid oleh ZipArchive.');
+
+        $entryNames = [];
+        for ($i = 0; $i < $za->numFiles; $i++) {
+            $entryNames[] = $za->getNameIndex($i);
+        }
+
+        $this->assertContains('Periode Desember 2026/Unit 17-DE/Bukti_Meteran_Unit_17-DE_Desember_2026.pdf', $entryNames);
+        $this->assertContains('Periode Desember 2026/Unit 17-DE/Foto_EV_Unit_17-DE.png', $entryNames);
+        $this->assertContains('Periode Desember 2026/Unit 17-DE/Foto_Water_Meter_Unit_17-DE.png', $entryNames);
+        $this->assertContains('Periode Desember 2026/MANIFEST_REKAP_Desember_2026.csv', $entryNames);
+        $this->assertContains('Periode Desember 2026/README_BACKUP.txt', $entryNames);
+        $hasListrikPhoto = in_array('Periode Desember 2026/Unit 17-DE/Foto_Listrik_Unit_17-DE.jpg', $entryNames, true)
+            || in_array('Periode Desember 2026/Unit 17-DE/Foto_Listrik_Unit_17-DE.png', $entryNames, true);
+        $this->assertTrue($hasListrikPhoto, 'Foto listrik harus berada di dalam arsip ZIP.');
+
+        $pdfBytes = $za->getFromName('Periode Desember 2026/Unit 17-DE/Bukti_Meteran_Unit_17-DE_Desember_2026.pdf');
+        $this->assertStringStartsWith('%PDF', (string) $pdfBytes);
+
+        $za->close();
+        @unlink($verifyZipPath);
+
+        // Uji juga migrasi pembersihan storage/app/temp
+        file_put_contents($tempDir . '/gdrive_kpr_backup_old.zip', 'dummy');
+        $migration = require base_path('database/migrations/2026_12_25_000002_cleanup_temp_backup_storage.php');
+        $migration->up();
+        $this->assertCount(0, \Illuminate\Support\Facades\File::allFiles($tempDir));
+    }
 }

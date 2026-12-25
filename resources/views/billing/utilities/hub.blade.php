@@ -343,13 +343,13 @@
                 </div>
 
                 <p class="choice-desc">
-                    Arsip visual foto fisik kWh meter (reguler &amp; EV) dan water meter per tenant. Siap di-export file ZIP atau dicetak sebagai bukti resmi jika diminta tenant.
+                    Arsip visual foto fisik kWh meter (reguler &amp; EV) dan water meter per tenant. Unduh paket ZIP langsung ke perangkat (tanpa memakan storage server) untuk arsip atau upload manual ke Google Drive.
                 </p>
 
                 <div class="choice-status-box">
                     <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
                         <span class="choice-status-label">Kelengkapan Foto {{ $namaBulan }} {{ $year }}</span>
-                        <span class="badge" style="background:rgba(192,132,252,0.15); color:#c084fc; font-size:0.75rem;">Arsip Lokal &amp; PDF</span>
+                        <span class="badge" style="background:rgba(192,132,252,0.15); color:#c084fc; font-size:0.75rem;">Unduh Langsung (0 MB Server)</span>
                     </div>
 
                     <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px; padding-bottom:8px; border-bottom:1px dashed var(--border-color);">

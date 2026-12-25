@@ -57,14 +57,14 @@
 
         <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:var(--radius-md); padding:16px;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
-                <span style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Paket Arsip Backup (.ZIP)</span>
-                <span style="font-size:0.65rem; background:rgba(16,185,129,0.15); color:#34d399; padding:2px 6px; border-radius:4px; font-weight:700;">Siap Unduh</span>
+                <span style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Paket Unduhan Backup (.ZIP)</span>
+                <span style="font-size:0.65rem; background:rgba(16,185,129,0.15); color:#34d399; padding:2px 6px; border-radius:4px; font-weight:700;">Hemat Storage</span>
             </div>
             <div style="font-size:1.05rem; font-weight:700; color:var(--text-primary); margin-top:6px;">
-                1 Folder per Bulan
+                Unduh Langsung (0 MB Server)
             </div>
             <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:4px;">
-                Subfolder per unit, PDF bukti resmi, foto meteran &amp; CSV
+                PDF form bukti, foto meteran &amp; CSV siap upload manual ke Google Drive tanpa memenuhi storage Hostinger
             </div>
         </div>
     </div>
