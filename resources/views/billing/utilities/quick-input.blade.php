@@ -511,28 +511,51 @@ function openQuickInputModal(tenantId) {
     // Penanganan EV Charger (Jika Unit ini memiliki fasilitas EV)
     const hasEv = card.dataset.hasEv === '1';
     const seksiEv = document.getElementById('modalSeksiEvWrap');
+    const standAwalEvInput = document.getElementById('modalStandAwalEv');
+    const standAwalEvText = document.getElementById('modalStandAwalEvText');
+    const standAkhirEvInput = document.getElementById('modalStandAkhirEv');
+    const fotoEvInput = document.getElementById('fotoEvInput');
+    const previewEvImg = document.getElementById('previewEvImg');
+    const previewEvWrap = document.getElementById('previewEvWrap');
+    const fotoEvLabel = document.getElementById('fotoEvLabel');
+    const usageBoxEv = document.getElementById('usageBoxEv');
+
+    // Selalu bersihkan sisa nilai/file EV dari modal sebelumnya terlebih dahulu
+    standAwalEvInput.value = '0';
+    standAwalEvText.value = '0.00';
+    standAkhirEvInput.value = '';
+    fotoEvInput.value = '';
+    previewEvImg.src = '';
+    previewEvWrap.style.display = 'none';
+    fotoEvLabel.textContent = 'Belum ada foto';
+    usageBoxEv.style.display = 'none';
+
     if (hasEv) {
         seksiEv.style.display = 'block';
+        standAwalEvInput.disabled = false;
+        standAkhirEvInput.disabled = false;
+        fotoEvInput.disabled = false;
+
         document.getElementById('modalMeterEvId').textContent = 'No. Meter: ' + (card.dataset.tenantMeterEv || 'KWH-EV');
         document.getElementById('modalDayaEv').textContent = 'Daya: ' + (card.dataset.dayaEv ? card.dataset.dayaEv + ' kVA' : '—');
 
         const prevEv = parseFloat(card.dataset.prevEnergyEv) || 0;
-        document.getElementById('modalStandAwalEv').value = prevEv;
-        document.getElementById('modalStandAwalEvText').value = prevEv.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 4 });
-        document.getElementById('modalStandAkhirEv').value = card.dataset.currEnergyEv || '';
+        standAwalEvInput.value = prevEv;
+        standAwalEvText.value = prevEv.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 4 });
+        standAkhirEvInput.value = card.dataset.currEnergyEv || '';
 
-        document.getElementById('fotoEvInput').value = '';
         if (card.dataset.fotoEnergyEv) {
-            document.getElementById('previewEvImg').src = card.dataset.fotoEnergyEv;
-            document.getElementById('previewEvWrap').style.display = 'block';
-            document.getElementById('fotoEvLabel').textContent = '✓ Foto tersimpan sebelumnya';
-        } else {
-            document.getElementById('previewEvWrap').style.display = 'none';
-            document.getElementById('fotoEvLabel').textContent = 'Belum ada foto';
+            previewEvImg.src = card.dataset.fotoEnergyEv;
+            previewEvWrap.style.display = 'block';
+            fotoEvLabel.textContent = '✓ Foto tersimpan sebelumnya';
         }
         calcUsage('ev');
     } else {
         seksiEv.style.display = 'none';
+        // Nonaktifkan input EV agar tidak ikut terkirim via FormData pada unit non-EV
+        standAwalEvInput.disabled = true;
+        standAkhirEvInput.disabled = true;
+        fotoEvInput.disabled = true;
     }
 
     // Reset Foto Input & Preview
@@ -573,6 +596,15 @@ function openQuickInputModal(tenantId) {
 function closeQuickInputModal() {
     document.getElementById('quickModal').style.display = 'none';
     document.body.style.overflow = '';
+
+    // Pastikan field EV ikut dibersihkan saat modal ditutup
+    ['modalStandAwalEv', 'modalStandAkhirEv', 'fotoEvInput'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.value = id === 'modalStandAwalEv' ? '0' : '';
+            el.disabled = true;
+        }
+    });
 }
 
 // Live calculation & anti-error check
@@ -588,13 +620,16 @@ function checkAllModalButtons() {
         return;
     }
 
+    const card = document.getElementById('tenant-card-' + currentEditingTenantId);
+    const hasEv = card && card.dataset.hasEv === '1';
+
     const awalE = parseFloat(document.getElementById('modalStandAwalListrik').value) || 0;
     const akhirEVal = document.getElementById('modalStandAkhirListrik').value;
     const akhirE = akhirEVal !== '' ? parseFloat(akhirEVal) : null;
 
     const awalEv = parseFloat(document.getElementById('modalStandAwalEv').value) || 0;
     const akhirEvVal = document.getElementById('modalStandAkhirEv').value;
-    const akhirEv = akhirEvVal !== '' ? parseFloat(akhirEvVal) : null;
+    const akhirEv = hasEv && akhirEvVal !== '' ? parseFloat(akhirEvVal) : null;
 
     const awalW = parseFloat(document.getElementById('modalStandAwalAir').value) || 0;
     const akhirWVal = document.getElementById('modalStandAkhirAir').value;
@@ -721,8 +756,16 @@ function previewImage(input, imgId, wrapId) {
         };
         reader.readAsDataURL(input.files[0]);
 
-        const labelId = input.id === 'fotoListrikInput' ? 'fotoListrikLabel' : 'fotoAirLabel';
-        document.getElementById(labelId).textContent = '✓ Foto siap: ' + input.files[0].name.substring(0, 18) + '...';
+        const labelMap = {
+            fotoListrikInput: 'fotoListrikLabel',
+            fotoEvInput: 'fotoEvLabel',
+            fotoAirInput: 'fotoAirLabel',
+        };
+        const labelId = labelMap[input.id] || 'fotoAirLabel';
+        const labelEl = document.getElementById(labelId);
+        if (labelEl) {
+            labelEl.textContent = '✓ Foto siap: ' + input.files[0].name.substring(0, 18) + '...';
+        }
     }
 }
 
@@ -734,6 +777,9 @@ document.getElementById('btnSaveAndNext').addEventListener('click', () => { last
 async function handleQuickFormSubmit(event) {
     event.preventDefault();
 
+    const card = document.getElementById('tenant-card-' + currentEditingTenantId);
+    const hasEv = card && card.dataset.hasEv === '1';
+
     if (!isSuperAdmin) {
         const awalE = parseFloat(document.getElementById('modalStandAwalListrik').value) || 0;
         const akhirEVal = document.getElementById('modalStandAkhirListrik').value;
@@ -741,7 +787,7 @@ async function handleQuickFormSubmit(event) {
 
         const awalEv = parseFloat(document.getElementById('modalStandAwalEv').value) || 0;
         const akhirEvVal = document.getElementById('modalStandAkhirEv').value;
-        const akhirEv = akhirEvVal !== '' ? parseFloat(akhirEvVal) : null;
+        const akhirEv = hasEv && akhirEvVal !== '' ? parseFloat(akhirEvVal) : null;
 
         const awalW = parseFloat(document.getElementById('modalStandAwalAir').value) || 0;
         const akhirWVal = document.getElementById('modalStandAkhirAir').value;
@@ -753,7 +799,6 @@ async function handleQuickFormSubmit(event) {
         }
 
         // Pengecekan Wajib Foto Fisik Meteran bagi Teknisi
-        const card = document.getElementById('tenant-card-' + currentEditingTenantId);
         const hasCardFotoE = card && card.dataset.fotoEnergy;
         const fotoEFiles = document.getElementById('fotoListrikInput').files;
         if (akhirE !== null && !hasCardFotoE && (!fotoEFiles || fotoEFiles.length === 0)) {
@@ -762,7 +807,6 @@ async function handleQuickFormSubmit(event) {
             return false;
         }
 
-        const hasEv = card && card.dataset.hasEv === '1';
         const hasCardFotoEv = card && card.dataset.fotoEnergyEv;
         const fotoEvFiles = document.getElementById('fotoEvInput').files;
         if (hasEv && akhirEv !== null && !hasCardFotoEv && (!fotoEvFiles || fotoEvFiles.length === 0)) {

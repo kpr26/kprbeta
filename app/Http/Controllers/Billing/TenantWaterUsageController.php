@@ -454,7 +454,10 @@ class TenantWaterUsageController extends Controller
         $lines[] = ",No,Floor,Unit,AIR,,,Keterangan,,,No.,Unit,,,,,,";
         $lines[] = ",,,,Awal,Akhir,Pemakaian,,,,,,,,,,,";
 
-        $evTenants = Tenant::where('has_ev_charger', true)->orderByRaw('CAST(lantai AS UNSIGNED), lantai, nomor_unit')->get();
+        $evTenants = Tenant::where('is_active', true)
+            ->where('has_ev_charger', true)
+            ->orderByRaw('CAST(lantai AS UNSIGNED), lantai, nomor_unit')
+            ->get();
         $evCount = $evTenants->count();
 
         $no = 1;
@@ -645,7 +648,8 @@ class TenantWaterUsageController extends Controller
             ];
         }
 
-        $evTenants = Tenant::where('has_ev_charger', true)
+        $evTenants = Tenant::where('is_active', true)
+            ->where('has_ev_charger', true)
             ->orderByRaw('CAST(lantai AS UNSIGNED), lantai, nomor_unit')
             ->get();
 

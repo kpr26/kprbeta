@@ -42,18 +42,23 @@ class TenantEnergyUsageController extends Controller
 
         $allTenants = $tenantQuery->orderByRaw('CAST(lantai AS UNSIGNED), lantai, nomor_unit')->get();
 
-        // Ambil semua pembacaan pada periode ini
+        // Ambil semua pembacaan pada periode ini (dibatasi pada tenant aktif hasil query)
+        $tenantIds = $allTenants->pluck('id')->all();
+        $evTenantIds = $allTenants->where('has_ev_charger', true)->pluck('id')->all();
+
         $readings = TenantEnergyReading::with(['user', 'tenant'])
             ->where('periode_tahun', $year)
             ->where('periode_bulan', $month)
+            ->whereIn('tenant_id', $tenantIds)
             ->get()
+            ->filter(fn ($r) => ($r->meter_type ?? 'regular') !== 'ev' || in_array($r->tenant_id, $evTenantIds, true))
             ->groupBy('tenant_id');
 
         // Gabungkan data tenant dengan pembacaan bulanan (Regular & EV)
         $tenantList = $allTenants->map(function ($tenant) use ($readings, $year, $month) {
             $tReadings = $readings->get($tenant->id, collect());
             $regularReading = $tReadings->firstWhere('meter_type', 'regular');
-            $evReading      = $tReadings->firstWhere('meter_type', 'ev');
+            $evReading      = $tenant->has_ev_charger ? $tReadings->firstWhere('meter_type', 'ev') : null;
 
             $prevStandRegular = $tenant->getPreviousEnergyStand($year, $month, 'regular');
             $prevStandEv      = $tenant->has_ev_charger ? $tenant->getPreviousEnergyStand($year, $month, 'ev') : 0.00;
@@ -89,6 +94,8 @@ class TenantEnergyUsageController extends Controller
             $tenantList = $tenantList->filter(fn ($item) => $item->is_recorded);
         } elseif ($status === 'pending') {
             $tenantList = $tenantList->filter(fn ($item) => ! $item->is_recorded);
+        } elseif ($status === 'ev') {
+            $tenantList = $tenantList->filter(fn ($item) => (bool) $item->tenant->has_ev_charger);
         }
 
         // Hitung statistik
@@ -100,17 +107,19 @@ class TenantEnergyUsageController extends Controller
         })->count();
         $totalActive     = $allTenants->count();
         $totalPending    = max(0, $totalActive - $totalRecorded);
+        $totalEvTenants  = count($evTenantIds);
         $avgKwh          = $totalRecorded > 0 ? round($totalKwh / $totalRecorded, 2) : 0;
         $progressPct     = $totalActive > 0 ? round(($totalRecorded / $totalActive) * 100) : 0;
 
         $stats = [
-            'total_kwh'      => $totalKwh,
-            'total_billing'  => $totalBilling,
-            'total_recorded' => $totalRecorded,
-            'total_active'   => $totalActive,
-            'total_pending'  => $totalPending,
-            'avg_kwh'        => $avgKwh,
-            'progress_pct'   => $progressPct,
+            'total_kwh'        => $totalKwh,
+            'total_billing'    => $totalBilling,
+            'total_recorded'   => $totalRecorded,
+            'total_active'     => $totalActive,
+            'total_pending'    => $totalPending,
+            'total_ev_tenants' => $totalEvTenants,
+            'avg_kwh'          => $avgKwh,
+            'progress_pct'     => $progressPct,
         ];
 
         $anomalySummary = \App\Helpers\BillingHelper::buildEnergyAnomalySummary($year, $month, $allTenants, $readings);
@@ -157,6 +166,11 @@ class TenantEnergyUsageController extends Controller
         $tenants = Tenant::where('is_active', true)->orderByRaw('CAST(lantai AS UNSIGNED), lantai, nomor_unit')->get();
         $selectedTenant = $tenantId ? Tenant::find($tenantId) : $tenants->first();
 
+        // Jangan biarkan mode input EV terbuka pada tenant yang tidak memiliki fasilitas EV Charger
+        if ($meterType === 'ev' && (! $selectedTenant || ! $selectedTenant->has_ev_charger)) {
+            $meterType = 'regular';
+        }
+
         $prevStand = $selectedTenant ? (float)$selectedTenant->getPreviousEnergyStand($year, $month, $meterType) : 0;
         $existingReading = $selectedTenant ? $selectedTenant->getEnergyReadingFor($year, $month, $meterType) : null;
 
@@ -193,6 +207,10 @@ class TenantEnergyUsageController extends Controller
         $meterType = $validated['meter_type'] ?? 'regular';
         $tenant    = Tenant::findOrFail($validated['tenant_id']);
         $isSuperAdmin = Auth::user()->isSuperAdmin();
+
+        if ($meterType === 'ev' && ! $tenant->has_ev_charger) {
+            return back()->withInput()->with('error', "Akses ditolak. Unit {$tenant->unit_label} tidak terdaftar memiliki fasilitas EV Charger.");
+        }
 
         $standAwal = (float) $validated['stand_awal'];
         $standAkhir = (float) $validated['stand_akhir'];
@@ -295,9 +313,11 @@ class TenantEnergyUsageController extends Controller
                 $nextTenant = Tenant::where('is_active', true)->orderBy('id')->first();
             }
 
+            $nextMeterType = ($meterType === 'ev' && (! $nextTenant || ! $nextTenant->has_ev_charger)) ? 'regular' : $meterType;
+
             return redirect()->route('billing.energy.create', [
                 'tenant_id'  => $nextTenant?->id,
-                'meter_type' => $meterType,
+                'meter_type' => $nextMeterType,
                 'year'       => $validated['periode_tahun'],
                 'month'      => $validated['periode_bulan'],
             ])->with('success', $msg . " Lanjut input tenant berikutnya.");
@@ -823,11 +843,11 @@ class TenantEnergyUsageController extends Controller
             if (empty($row)) continue;
 
             $firstCell = strtoupper(trim($row[0]));
-            if (in_array($firstCell, ['RESIDENCES METER READING ELECTRICITY & WATER', 'BULAN', 'NO', 'NO.', 'FLOOR', 'T O T A L', 'TOTAL', 'SELISIH', '(%)', 'PROPOSED BY,', 'APPROVED BY,', ''])) {
+            if (in_array($firstCell, ['RESIDENCES METER READING ELECTRICITY & WATER', 'BULAN', 'NO', 'NO.', 'FLOOR', 'DAYA', 'AWAL', 'AKHIR', 'PEMAKAIAN', 'T O T A L', 'TOTAL', 'SELISIH', '(%)', 'PROPOSED BY,', 'APPROVED BY,', ''])) {
                 continue;
             }
 
-            if (stripos($firstCell, 'RESIDENCES') !== false || stripos($firstCell, 'BULAN') !== false || stripos($firstCell, 'PROPOSED') !== false || stripos($firstCell, 'APPROVED') !== false) {
+            if (stripos($firstCell, 'RESIDENCES') !== false || stripos($firstCell, 'BULAN') !== false || stripos($firstCell, 'PROPOSED') !== false || stripos($firstCell, 'APPROVED') !== false || stripos($firstCell, 'DAFTAR EV') !== false) {
                 continue;
             }
 
@@ -847,8 +867,8 @@ class TenantEnergyUsageController extends Controller
                 $akhir    = isset($row[5]) ? (float) str_replace(',', '.', trim($row[5])) : 0.0;
                 if (isset($row[14]) && !empty(trim($row[14]))) {
                     $keterangan = trim($row[14]);
-                } elseif (count($row) > 6 && !is_numeric(end($row))) {
-                    $keterangan = trim(end($row));
+                } elseif (count($row) >= 7 && count($row) <= 10 && !is_numeric(trim((string) ($row[6] ?? '')))) {
+                    $keterangan = trim((string) $row[6]);
                 }
             } elseif (count($row) >= 4) {
                 // Kolom 0 = Floor
@@ -864,11 +884,11 @@ class TenantEnergyUsageController extends Controller
                 continue;
             }
 
-            if (empty($floorRaw) || empty($unit)) {
+            if (empty($floorRaw) || empty($unit) || in_array(strtoupper($floorRaw), ['DAYA', 'FLOOR', 'NO', 'UNIT'], true)) {
                 continue;
             }
 
-            $isEv = (stripos($floorRaw, 'CAR') !== false);
+            $isEv = preg_match('/(?:\/|\b)CAR\b/i', $floorRaw) === 1;
             $cleanFloor = trim(str_ireplace(['/ CAR', '/CAR', 'CAR', '/'], '', $floorRaw));
 
             $pemakaianCalc = round($akhir - $awal, 2);

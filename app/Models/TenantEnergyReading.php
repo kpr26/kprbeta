@@ -46,13 +46,18 @@ class TenantEnergyReading extends Model
     protected static function booted(): void
     {
         static::saving(function ($reading) {
+            $tenant = $reading->tenant ?: Tenant::find($reading->tenant_id);
+
+            if (($reading->meter_type ?? 'regular') === 'ev' && ! $tenant?->has_ev_charger) {
+                throw new \InvalidArgumentException('Unit tenant ini tidak terdaftar memiliki fasilitas EV Charger.');
+            }
+
             // Jika bukan kasus khusus (stand mundur / override manual) dan nilai stand akhir >= stand awal:
             // Selalu pastikan pemakaian sinkron dengan (stand_akhir - stand_awal) * faktor_kali
             if (! $reading->is_special_case && $reading->stand_akhir !== null && $reading->stand_awal !== null) {
                 $akhir = (float) $reading->stand_akhir;
                 $awal  = (float) $reading->stand_awal;
                 if ($akhir >= $awal) {
-                    $tenant = $reading->tenant ?: Tenant::find($reading->tenant_id);
                     $faktor = (float) ($tenant?->faktor_kali_listrik ?: 1.0);
                     $reading->pemakaian = round(($akhir - $awal) * $faktor, 4);
                 }

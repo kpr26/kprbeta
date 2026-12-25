@@ -327,7 +327,7 @@ class GmMonitoringController extends Controller
             ->get();
 
         $energyRegular = $tenantEnergyReadings->where('meter_type', 'regular');
-        $energyEv      = $tenantEnergyReadings->where('meter_type', 'ev');
+        $energyEv      = $tenantEnergyReadings->filter(fn ($r) => $r->meter_type === 'ev' && (bool) $r->tenant?->has_ev_charger);
 
         $countTenantListrik     = $tenantEnergyReadings->pluck('tenant_id')->unique()->count();
         $countMeterRegular      = $energyRegular->count();

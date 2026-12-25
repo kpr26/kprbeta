@@ -91,8 +91,10 @@
                             </label>
                         </div>
                     </div>
+                    <input type="hidden" name="meter_type" value="{{ $meterType }}">
+                @else
+                    <input type="hidden" name="meter_type" value="regular">
                 @endif
-                <input type="hidden" name="meter_type" value="{{ $meterType }}">
             @else
                 <input type="hidden" name="meter_type" value="regular">
             @endif

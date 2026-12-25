@@ -1310,4 +1310,223 @@ class BillingSystemTest extends TestCase
         $response3->assertSee('Unit 3 dari 3');
         $response3->assertSee('Unit 15 A1'); // Prev mengarah ke Unit 15 A1
     }
+
+    public function test_quick_input_prevents_ev_leak_for_non_ev_tenants(): void
+    {
+        $teknisi = User::factory()->create(['role' => 'teknisi']);
+        $nonEvTenant = Tenant::create([
+            'nama_tenant'         => 'Unit 17 F1',
+            'kode_tenant'         => 'TNT-17-F1',
+            'lantai'              => '17',
+            'nomor_unit'          => 'F1',
+            'daya_listrik'        => 13.20,
+            'has_ev_charger'      => false,
+            'nomor_meter_listrik' => 'KWH-17-F1',
+            'nomor_meter_air'     => 'PAM-17-F1',
+            'is_active'           => true,
+        ]);
+
+        // 1. Halaman Quick Input mereset dan menonaktifkan field EV untuk unit non-EV
+        $quickPage = $this->actingAs($teknisi)->get(route('billing.quick-input', ['year' => 2026, 'month' => 12]));
+        $quickPage->assertOk();
+        $quickPage->assertSee('standAkhirEvInput.disabled = true', false);
+
+        // 2. Simulasi sisa field EV yang ikut terkirim saat user sebelumnya mencatat unit EV via Simpan & Lanjut
+        $resMixed = $this->actingAs($teknisi)->post(route('billing.quick-input.store'), [
+            'tenant_id'           => $nonEvTenant->id,
+            'periode_tahun'       => 2026,
+            'periode_bulan'       => 12,
+            'tanggal_catat'       => '2026-12-25',
+            'stand_awal_listrik'  => 107405.4,
+            'stand_akhir_listrik' => 108500.0,
+            'foto_meter_listrik'  => $this->createFakePng('reguler_17f1.png'),
+            'stand_awal_ev'       => 2628.43,
+            'stand_akhir_ev'      => 2851.1,
+            'foto_meter_ev'       => $this->createFakePng('leaked_ev.png'),
+        ], ['HTTP_X-Requested-With' => 'XMLHttpRequest']);
+
+        $resMixed->assertOk()->assertJson(['success' => true]);
+
+        // Listrik reguler tetap tersimpan, namun EV DILARANG tersimpan untuk unit non-EV
+        $this->assertDatabaseHas('tenant_energy_readings', [
+            'tenant_id'     => $nonEvTenant->id,
+            'periode_bulan' => 12,
+            'meter_type'    => 'regular',
+            'stand_akhir'   => 108500.0,
+        ]);
+        $this->assertDatabaseMissing('tenant_energy_readings', [
+            'tenant_id'     => $nonEvTenant->id,
+            'periode_bulan' => 12,
+            'meter_type'    => 'ev',
+        ]);
+
+        // 3. Jika hanya mengirim EV untuk unit non-EV, wajib ditolak 422
+        $resEvOnly = $this->actingAs($teknisi)->post(route('billing.quick-input.store'), [
+            'tenant_id'      => $nonEvTenant->id,
+            'periode_tahun'  => 2026,
+            'periode_bulan'  => 12,
+            'tanggal_catat'  => '2026-12-25',
+            'stand_awal_ev'  => 100,
+            'stand_akhir_ev' => 150,
+            'foto_meter_ev'  => $this->createFakePng('ev_only.png'),
+        ], ['HTTP_X-Requested-With' => 'XMLHttpRequest']);
+
+        $resEvOnly->assertStatus(422)->assertJson(['success' => false]);
+    }
+
+    public function test_energy_create_and_store_guard_ev_across_and_next_flow(): void
+    {
+        $admin = User::factory()->create(['role' => 'superadmin']);
+
+        $evTenant = Tenant::create([
+            'nama_tenant'    => 'Unit 17 DE',
+            'kode_tenant'    => 'TNT-17-DE',
+            'lantai'         => '17',
+            'nomor_unit'     => 'DE',
+            'daya_listrik'   => 33.00,
+            'has_ev_charger' => true,
+            'daya_ev'        => 33.00,
+            'is_active'      => true,
+        ]);
+
+        $nonEvTenant = Tenant::create([
+            'nama_tenant'    => 'Unit 17 F1',
+            'kode_tenant'    => 'TNT-17-F1',
+            'lantai'         => '17',
+            'nomor_unit'     => 'F1',
+            'daya_listrik'   => 13.20,
+            'has_ev_charger' => false,
+            'is_active'      => true,
+        ]);
+
+        // 1. Membuka form create meter_type=ev pada unit non-EV otomatis memaksa mode regular
+        $createRes = $this->actingAs($admin)->get(route('billing.energy.create', [
+            'tenant_id'  => $nonEvTenant->id,
+            'meter_type' => 'ev',
+            'year'       => 2026,
+            'month'      => 12,
+        ]));
+        $createRes->assertOk();
+        $createRes->assertSee('<input type="hidden" name="meter_type" value="regular">', false);
+
+        // 2. Submit langsung POST meter_type=ev ke unit non-EV ditolak
+        $postFail = $this->actingAs($admin)->post(route('billing.energy.store'), [
+            'tenant_id'     => $nonEvTenant->id,
+            'meter_type'    => 'ev',
+            'periode_tahun' => 2026,
+            'periode_bulan' => 12,
+            'tanggal_catat' => '2026-12-25',
+            'stand_awal'    => 100,
+            'stand_akhir'   => 150,
+        ]);
+        $postFail->assertSessionHas('error');
+        $this->assertDatabaseMissing('tenant_energy_readings', [
+            'tenant_id'  => $nonEvTenant->id,
+            'meter_type' => 'ev',
+        ]);
+
+        // 3. Simpan EV + and_next dari unit EV ke unit non-EV otomatis mengarahkan meter_type ke regular
+        $postAndNext = $this->actingAs($admin)->post(route('billing.energy.store'), [
+            'tenant_id'     => $evTenant->id,
+            'meter_type'    => 'ev',
+            'periode_tahun' => 2026,
+            'periode_bulan' => 12,
+            'tanggal_catat' => '2026-12-25',
+            'stand_awal'    => 2851.1,
+            'stand_akhir'   => 2951.1,
+            'and_next'      => 1,
+        ]);
+        $postAndNext->assertRedirect(route('billing.energy.create', [
+            'tenant_id'  => $nonEvTenant->id,
+            'meter_type' => 'regular',
+            'year'       => 2026,
+            'month'      => 12,
+        ]));
+    }
+
+    public function test_hub_monitoring_index_exclude_invalid_ev_and_migration_cleans_corrupted_rows(): void
+    {
+        $admin = User::factory()->create(['role' => 'superadmin']);
+
+        $evTenant = Tenant::create([
+            'nama_tenant'    => 'Unit 17 DE',
+            'kode_tenant'    => 'TNT-17-DE',
+            'lantai'         => '17',
+            'nomor_unit'     => 'DE',
+            'daya_listrik'   => 33.00,
+            'has_ev_charger' => true,
+            'daya_ev'        => 33.00,
+            'is_active'      => true,
+        ]);
+
+        $nonEvTenant = Tenant::create([
+            'nama_tenant'    => 'Unit 17 F1',
+            'kode_tenant'    => 'TNT-17-F1',
+            'lantai'         => '17',
+            'nomor_unit'     => 'F1',
+            'daya_listrik'   => 13.20,
+            'has_ev_charger' => false,
+            'is_active'      => true,
+        ]);
+
+        TenantEnergyReading::create([
+            'tenant_id'     => $evTenant->id,
+            'meter_type'    => 'ev',
+            'periode_tahun' => 2026,
+            'periode_bulan' => 12,
+            'tanggal_catat' => '2026-12-25',
+            'daya'          => 33.00,
+            'stand_awal'    => 2851.1,
+            'stand_akhir'   => 2951.1,
+            'pemakaian'     => 100.0,
+        ]);
+
+        // Sisipkan data korup langsung di DB (simulasi data sebelum patch)
+        \Illuminate\Support\Facades\DB::table('tenant_energy_readings')->insert([
+            'tenant_id'     => $nonEvTenant->id,
+            'meter_type'    => 'ev',
+            'periode_tahun' => 2026,
+            'periode_bulan' => 12,
+            'tanggal_catat' => '2026-12-25',
+            'daya'          => 0,
+            'stand_awal'    => 2851.1,
+            'stand_akhir'   => 2951.1,
+            'pemakaian'     => 100.0,
+            'created_at'    => now(),
+            'updated_at'    => now(),
+        ]);
+
+        // Utilities Hub, Energy Index, & GM Monitoring hanya menghitung 1 unit EV valid
+        $hubRes = $this->actingAs($admin)->get(route('billing.utilities.hub', ['year' => 2026, 'month' => 12]));
+        $hubRes->assertOk();
+        $hubRes->assertViewHas('energyEvCount', 1);
+
+        $gmRes = $this->actingAs($admin)->get(route('gm.monitoring', ['year' => 2026, 'month' => 12]));
+        $gmRes->assertOk();
+        $gmRes->assertViewHas('tenantBillingSummary', fn ($s) => $s['count_meter_ev'] === 1);
+
+        $energyFilterRes = $this->actingAs($admin)->get(route('billing.energy.index', [
+            'year'   => 2026,
+            'month'  => 12,
+            'status' => 'ev',
+        ]));
+        $energyFilterRes->assertOk();
+        $energyFilterRes->assertSee('Unit 17 DE');
+        $energyFilterRes->assertDontSee('Unit 17 F1');
+
+        // Migrasi pembersihan menghapus baris EV nyasar dan mempertahankan EV valid
+        $migration = require base_path('database/migrations/2026_12_25_000001_cleanup_invalid_ev_energy_readings.php');
+        $migration->up();
+
+        $this->assertDatabaseHas('tenant_energy_readings', [
+            'tenant_id'     => $evTenant->id,
+            'periode_bulan' => 12,
+            'meter_type'    => 'ev',
+        ]);
+        $this->assertDatabaseMissing('tenant_energy_readings', [
+            'tenant_id'     => $nonEvTenant->id,
+            'periode_bulan' => 12,
+            'meter_type'    => 'ev',
+        ]);
+    }
 }

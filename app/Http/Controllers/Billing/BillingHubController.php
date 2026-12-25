@@ -24,13 +24,19 @@ class BillingHubController extends Controller
         $year  = (int) $request->input('year', now()->year);
         $month = (int) $request->input('month', now()->month);
 
-        $totalTenants = Tenant::where('is_active', true)->count();
-        $totalTenantsWithEv = Tenant::where('is_active', true)->where('has_ev_charger', true)->count();
+        $activeTenants = Tenant::where('is_active', true)->get(['id', 'has_ev_charger']);
+        $activeTenantIds = $activeTenants->pluck('id')->all();
+        $evTenantIds = $activeTenants->where('has_ev_charger', true)->pluck('id')->all();
+        $totalTenants = $activeTenants->count();
+        $totalTenantsWithEv = count($evTenantIds);
 
-        // Data Energy
+        // Data Energy (hanya untuk tenant aktif; EV hanya untuk unit berfasilitas EV)
         $energyReadings = TenantEnergyReading::where('periode_tahun', $year)
             ->where('periode_bulan', $month)
-            ->get();
+            ->whereIn('tenant_id', $activeTenantIds)
+            ->get()
+            ->filter(fn ($r) => ($r->meter_type ?? 'regular') !== 'ev' || in_array($r->tenant_id, $evTenantIds, true));
+
         $energyTenantIds = $energyReadings->pluck('tenant_id')->unique()->toArray();
         $energyCount     = count($energyTenantIds);
         $totalKwh        = (float) $energyReadings->sum('pemakaian');
@@ -241,6 +247,17 @@ class BillingHubController extends Controller
 
         $tenant = Tenant::findOrFail($validated['tenant_id']);
         $userId = Auth::id();
+        $tenantHasEv = (bool) $tenant->has_ev_charger;
+
+        // Jika unit tidak memiliki EV Charger dan request HANYA mengisi EV (tanpa listrik reguler/air), tolak tegas.
+        // Bila disertai listrik reguler/air (misal sisa state modal), abaikan field EV agar tidak bocor ke unit non-EV.
+        if (! $tenantHasEv && $request->filled('stand_akhir_ev') && ! $request->filled('stand_akhir_listrik') && ! $request->filled('stand_akhir_air')) {
+            $errEv = "Unit {$tenant->unit_label} tidak memiliki fasilitas EV Charger.";
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => $errEv], 422);
+            }
+            return back()->withInput()->with('error', $errEv);
+        }
 
         // VALIDASI STAND MUNDUR / ERROR METER (SEBELUM MEMULAI TRANSAKSI DATABASE)
         if (! $isSuperAdmin) {
@@ -258,7 +275,7 @@ class BillingHubController extends Controller
                 }
             }
 
-            if ($request->filled('stand_akhir_ev')) {
+            if ($tenantHasEv && $request->filled('stand_akhir_ev')) {
                 $awalEv = (float) ($validated['stand_awal_ev'] ?? $tenant->getPreviousEnergyStand($validated['periode_tahun'], $validated['periode_bulan'], 'ev'));
                 $akhirEv = (float) $validated['stand_akhir_ev'];
                 if ($akhirEv < $awalEv) {
@@ -303,7 +320,7 @@ class BillingHubController extends Controller
                 }
             }
 
-            if ($request->filled('stand_akhir_ev')) {
+            if ($tenantHasEv && $request->filled('stand_akhir_ev')) {
                 $evReading = TenantEnergyReading::where('tenant_id', $tenant->id)
                     ->where('periode_tahun', $validated['periode_tahun'])
                     ->where('periode_bulan', $validated['periode_bulan'])
@@ -348,7 +365,7 @@ class BillingHubController extends Controller
                 if ($hasRegular) $isUpdating = true;
             }
 
-            if ($request->filled('stand_akhir_ev')) {
+            if ($tenantHasEv && $request->filled('stand_akhir_ev')) {
                 $hasEv = TenantEnergyReading::where('tenant_id', $tenant->id)
                     ->where('periode_tahun', $validated['periode_tahun'])
                     ->where('periode_bulan', $validated['periode_bulan'])
@@ -422,8 +439,8 @@ class BillingHubController extends Controller
                 }
             }
 
-            // 2. Simpan Listrik EV Charger jika diisi
-            if ($request->filled('stand_akhir_ev')) {
+            // 2. Simpan Listrik EV Charger HANYA jika tenant memang terdaftar memiliki fasilitas EV Charger
+            if ($tenantHasEv && $request->filled('stand_akhir_ev')) {
                 $awalEv = (float) ($validated['stand_awal_ev'] ?? $tenant->getPreviousEnergyStand($validated['periode_tahun'], $validated['periode_bulan'], 'ev'));
                 $akhirEv = (float) $validated['stand_akhir_ev'];
 

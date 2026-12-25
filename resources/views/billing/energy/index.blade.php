@@ -106,6 +106,7 @@
                 <option value="all" {{ $status == 'all' ? 'selected' : '' }}>Semua Status</option>
                 <option value="recorded" {{ $status == 'recorded' ? 'selected' : '' }}>Sudah Dicatat ({{ $stats['total_recorded'] }})</option>
                 <option value="pending" {{ $status == 'pending' ? 'selected' : '' }}>Belum Dicatat ({{ $stats['total_pending'] }})</option>
+                <option value="ev" {{ $status == 'ev' ? 'selected' : '' }}>Khusus EV Charger ({{ $stats['total_ev_tenants'] ?? 0 }})</option>
             </select>
 
             <input type="text" name="search" class="form-control" placeholder="Cari nama tenant / meter..." value="{{ $search }}" style="min-width:180px; padding:6px 12px; font-size:0.875rem;">
